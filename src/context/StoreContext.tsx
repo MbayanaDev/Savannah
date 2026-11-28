@@ -13,6 +13,7 @@ interface StoreContextType {
   currentUser: UserProfile | null;
   signInWithGoogle: (customUser?: Partial<UserProfile>) => Promise<void>;
   signOut: () => Promise<void>;
+  updateUserProfile: (updates: Partial<UserProfile>) => void;
   categoriesList: CategoryInfo[];
   subcategoriesList: SubcategoryItem[];
   isSupabaseLive: boolean;
@@ -125,7 +126,13 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       const saved = localStorage.getItem('savannah_saved_addresses');
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        if (Array.isArray(parsed)) {
+          // If the cached addresses are the old boilerplate demo addresses, reset to clean state
+          const isOldBoilerplate = parsed.length === 4 && parsed[0]?.id === 'home' && parsed[0]?.street === 'Dennis Pritt Road';
+          if (!isOldBoilerplate) {
+            return parsed;
+          }
+        }
       }
     } catch (e) {
       console.error(e);
@@ -278,7 +285,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   useEffect(() => {
     if (isSupabaseConfigured && supabase) {
       supabase.auth.getSession().then(({ data: { session } }) => {
-        if (session?.user) {
+        if (session?.user && !session.user.is_anonymous) {
           const profile: UserProfile = {
             id: session.user.id,
             name: session.user.user_metadata?.full_name || session.user.email?.split('@')[0] || 'Member',
@@ -292,7 +299,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       }).catch(err => console.warn('Supabase getSession error:', err));
 
       const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-        if (session?.user) {
+        if (session?.user && !session.user.is_anonymous) {
           const profile: UserProfile = {
             id: session.user.id,
             name: session.user.user_metadata?.full_name || session.user.email?.split('@')[0] || 'Member',
@@ -315,16 +322,22 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   }, []);
 
   const signInWithGoogle = async (customUser?: Partial<UserProfile>) => {
-    // Artificial small delay for realistic authentication feedback
+    // Realistic authentication delay
     await new Promise(resolve => setTimeout(resolve, 450));
 
     const googleUser: UserProfile = {
       id: customUser?.id || 'usr_' + Math.floor(100000 + Math.random() * 900000),
-      name: customUser?.name?.trim() || 'Kelvin Munene',
+      name: customUser?.name?.trim() || 'Kelvin Munene Mbaya',
       email: customUser?.email?.trim() || 'klvnmunenembaya@gmail.com',
-      phone: customUser?.phone?.trim() || '+254 700 892 019',
       avatarUrl: customUser?.avatarUrl || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80',
-      provider: 'google'
+      phone: customUser?.phone || '0700892019',
+      gender: customUser?.gender || 'Male',
+      isArcanaMember: customUser?.isArcanaMember ?? false,
+      isMpesaSame: customUser?.isMpesaSame ?? true,
+      mpesaPhone: customUser?.mpesaPhone || '0700892019',
+      provider: 'google',
+      kycVerified: true,
+      verifiedAt: new Date().toLocaleDateString('en-KE', { day: 'numeric', month: 'short', year: 'numeric' })
     };
     setCurrentUser(googleUser);
     try {
@@ -333,6 +346,20 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       // ignore
     }
     showToast(`Signed in with Google as ${googleUser.email}`, 'success');
+  };
+
+  const updateUserProfile = (updates: Partial<UserProfile>) => {
+    setCurrentUser(prev => {
+      if (!prev) return null;
+      const updated: UserProfile = { ...prev, ...updates };
+      try {
+        localStorage.setItem('savannah_current_user', JSON.stringify(updated));
+      } catch (e) {
+        console.error(e);
+      }
+      return updated;
+    });
+    showToast('Profile information saved', 'success');
   };
 
   const signOut = async () => {
@@ -876,6 +903,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         currentUser,
         signInWithGoogle,
         signOut,
+        updateUserProfile,
         toast,
         showToast
       }}

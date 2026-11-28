@@ -26,7 +26,7 @@ body {
   box-sizing: border-box;
 }
 
-
+/* 1. Live Ticker Animation */
 @keyframes ticker {
   0% {
     transform: translate3d(0, 0, 0);
@@ -47,6 +47,7 @@ body {
   animation-play-state: paused;
 }
 
+/* 2. Continuous Hero Thread Feed Carousel Animation */
 @keyframes threadFeed {
   0% {
     transform: translate3d(0, 0, 0);
@@ -67,26 +68,28 @@ body {
   animation-play-state: paused;
 }
 
-@keyframes scrollUp {
+/* 3. Subcategories & Header Autoscroll */
+@keyframes headerAutoscrollRtl {
   0% {
-    transform: translateY(0);
+    transform: translate3d(0, 0, 0);
   }
   100% {
-    transform: translateY(-50%);
+    transform: translate3d(-50%, 0, 0);
   }
 }
 
-.animate-scroll-up {
+.animate-header-autoscroll {
   display: flex;
-  flex-direction: column;
-  animation: scrollUp 22s linear infinite;
+  width: max-content;
+  animation: headerAutoscrollRtl 127s linear infinite;
   will-change: transform;
 }
 
-.animate-scroll-up:hover {
+.animate-header-autoscroll:hover {
   animation-play-state: paused;
 }
 
+/* 4. Partner and Pills Scroll */
 @keyframes partnerLoop {
   0% {
     transform: translate3d(0, 0, 0);
@@ -127,6 +130,26 @@ body {
   animation-play-state: paused;
 }
 
+@keyframes scrollUp {
+  0% {
+    transform: translateY(0);
+  }
+  100% {
+    transform: translateY(-50%);
+  }
+}
+
+.animate-scroll-up {
+  display: flex;
+  flex-direction: column;
+  animation: scrollUp 22s linear infinite;
+  will-change: transform;
+}
+
+.animate-scroll-up:hover {
+  animation-play-state: paused;
+}
+
 @keyframes carousel-progress {
   0% {
     width: 0%;
@@ -135,26 +158,3 @@ body {
     width: 100%;
   }
 }
-
-@keyframes headerAutoscrollRtl {
-  0% {
-    transform: translate3d(0, 0, 0);
-  }
-  100% {
-    transform: translate3d(-50%, 0, 0);
-  }
-}
-
-.animate-header-autoscroll {
-  display: flex;
-  width: max-content;
-  animation: headerAutoscrollRtl 127s linear infinite;
-  will-change: transform;
-}
-
-.animate-header-autoscroll:hover {
-  animation-play-state: paused;
-}
-
-
-

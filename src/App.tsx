@@ -25,6 +25,7 @@ import { UtilitiesModal } from './components/UtilitiesModal';
 import { ProfileModal } from './components/ProfileModal';
 import { MobileBottomNav } from './components/MobileBottomNav';
 import { Toast } from './components/Toast';
+import { PWAInstallPromptPopup } from './components/PWAInstallPromptPopup';
 import { useBodyScrollLock } from './utils/scrollLock';
 
 const AppContent: React.FC = () => {
@@ -84,6 +85,7 @@ const AppContent: React.FC = () => {
       <UtilitiesModal />
       <ProfileModal />
       <Toast />
+      <PWAInstallPromptPopup />
 
       {/* Touch-First Mobile Bottom Navigation Bar */}
       <MobileBottomNav />

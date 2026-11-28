@@ -1,4 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
+import { fetchRemoteArcanaInitiatives, fetchDeliveryZones, fetchUiUserOptions, fetchCounties, submitArcanaIntake } from '../../../lib/supabaseService';
+import { ArcanaInitiativeRow, ArcanaIntakePayload } from '../../../types/database';
 import { 
   ChevronDown, 
   ChevronRight, 
@@ -108,18 +110,6 @@ const INITIATIVE_DETAILS: Record<'traceability' | 'farmers' | 'green', Initiativ
   }
 };
 
-const ALL_BASKET_PREFERENCES = [
-  'Indigenous greens (managu, terere, saget)',
-  'Crisp salad greens (baby spinach, sweet kale, arugula)',
-  'High-altitude roots (heirloom carrots, baby beetroot)',
-  'Ripe Hass avocados & seasonal orchard fruits',
-  'Fresh organic culinary herbs (coriander, mint, rosemary)',
-  'Pastured farm-fresh organic eggs',
-  'Cold-pressed virgin culinary oils & raw honey',
-  'Solar-chilled dawn-harvest delivery',
-  'QR code harvest passport on each crate'
-];
-
 export const InitiativeLiveFeed: React.FC<InitiativeLiveFeedProps> = ({ 
   activeTab, 
   initiativeLabel
@@ -132,28 +122,169 @@ export const InitiativeLiveFeed: React.FC<InitiativeLiveFeedProps> = ({
   const [joinContact, setJoinContact] = useState('');
 
   // Consumer-specific inputs
-  const [consumerArea, setConsumerArea] = useState('Kilimani / Kileleshwa');
-  const [consumerHousehold, setConsumerHousehold] = useState('Family (3-4 people)');
-  const [consumerBasketItems, setConsumerBasketItems] = useState<string[]>([
-    'Crisp salad greens (baby spinach, sweet kale, arugula)',
-    'Ripe Hass avocados & seasonal orchard fruits'
-  ]);
+  const [consumerArea, setConsumerArea] = useState('');
+  const [otherConsumerArea, setOtherConsumerArea] = useState('');
+  const [deliveryZones, setDeliveryZones] = useState<string[]>([]);
+  // Dynamic household options from public.ui_user_options (row id: 1, column: options -> ui_text)
+  const [householdOptions, setHouseholdOptions] = useState<string[]>([]);
+  const [consumerHousehold, setConsumerHousehold] = useState('');
+  const [customHouseholdSize, setCustomHouseholdSize] = useState('');
+  // Dynamic weekly basket preference options from public.ui_user_options (row id: 2, column: options -> ui_text)
+  const [basketPreferenceOptions, setBasketPreferenceOptions] = useState<string[]>([]);
+  const [consumerBasketItems, setConsumerBasketItems] = useState<string[]>([]);
+  const [showOtherBasketInput, setShowOtherBasketInput] = useState(false);
   const [consumerWishlist, setConsumerWishlist] = useState('');
 
   // Farmer-specific inputs
-  const [farmerRegion, setFarmerRegion] = useState('Kiambu County');
-  const [farmerAcreage, setFarmerAcreage] = useState('1 - 3 Acres');
-  const [farmerCrops, setFarmerCrops] = useState('Sukuma wiki, Spinach & Culinary Herbs');
-  const [farmerPractice, setFarmerPractice] = useState('Transitioning to Bio-Inputs');
+  // Dynamic counties from public.counties (column: name)
+  const [counties, setCounties] = useState<string[]>([]);
+  const [farmerRegion, setFarmerRegion] = useState('');
+  const [farmerAcreage, setFarmerAcreage] = useState('');
+  // Dynamic primary crops options from public.ui_user_options (row id: 4, column: options -> ui_text)
+  const [farmerCropsOptions, setFarmerCropsOptions] = useState<string[]>([]);
+  const [farmerCrops, setFarmerCrops] = useState('');
+  const [otherFarmerCrops, setOtherFarmerCrops] = useState('');
+  // Dynamic farming practice options from public.ui_user_options (row id: 3, column: options -> ui_text)
+  const [farmerPracticeOptions, setFarmerPracticeOptions] = useState<string[]>([]);
+  const [farmerPractice, setFarmerPractice] = useState('');
+  const [otherFarmerPractice, setOtherFarmerPractice] = useState('');
   const [farmerNeed, setFarmerNeed] = useState('Guaranteed Fair Floor Price & 24hr M-Pesa Settlement');
 
   // Partner-specific inputs
   const [partnerOrg, setPartnerOrg] = useState('');
-  const [partnerDomain, setPartnerDomain] = useState('Cold-Chain Logistics & Solar Storage');
+  // Dynamic partnership collaboration domain options from public.ui_user_options (row id: 5, column: options -> ui_text)
+  const [partnerDomainOptions, setPartnerDomainOptions] = useState<string[]>([]);
+  const [partnerDomain, setPartnerDomain] = useState('');
+  const [otherPartnerDomain, setOtherPartnerDomain] = useState('');
   const [partnerProposal, setPartnerProposal] = useState('');
 
   const [joinSubmitted, setJoinSubmitted] = useState(false);
+  const [isSubmittingIntake, setIsSubmittingIntake] = useState(false);
+  const [intakeSubmitError, setIntakeSubmitError] = useState<string | null>(null);
   const [assignedTicket] = useState(69);
+
+  // Consent & marketing opt-in states
+  const [consentTerms, setConsentTerms] = useState(false);
+  const [consentMarketing, setConsentMarketing] = useState(false);
+
+  // Form validity check: required areas filled + terms accepted before CTA is active
+  const isFormValid = useMemo(() => {
+    const hasName = joinName.trim().length > 0;
+    const hasContact = joinContact.trim().length > 0;
+    const hasConsumerArea = joinRole !== 'consumer' || consumerArea.trim().length > 0;
+    const hasConsumerHousehold = joinRole !== 'consumer' || consumerHousehold.trim().length > 0;
+    const hasFarmerRegion = joinRole !== 'farmer' || farmerRegion.trim().length > 0;
+    const hasFarmerPractice = joinRole !== 'farmer' || farmerPractice.trim().length > 0;
+    const hasFarmerCrops = joinRole !== 'farmer' || farmerCrops.trim().length > 0;
+    const hasPartnerDomain = joinRole !== 'partner' || partnerDomain.trim().length > 0;
+    const hasPartnerOrg = joinRole !== 'partner' || partnerOrg.trim().length > 0;
+    const hasOtherArea = joinRole !== 'consumer' || consumerArea !== 'Other Nairobi Area' || otherConsumerArea.trim().length > 0;
+    const hasOtherHousehold = joinRole !== 'consumer' || consumerHousehold !== 'Others' || (customHouseholdSize.trim().length > 0 && Number(customHouseholdSize) > 0);
+    const parsedAcreage = parseFloat(farmerAcreage);
+    const hasFarmerAcreage = joinRole !== 'farmer' || (farmerAcreage.trim().length > 0 && !Number.isNaN(parsedAcreage) && parsedAcreage > 0);
+    const hasOtherFarmerPractice = joinRole !== 'farmer' || farmerPractice !== 'Others' || otherFarmerPractice.trim().length > 0;
+    const hasOtherFarmerCrops = joinRole !== 'farmer' || farmerCrops !== 'Others' || otherFarmerCrops.trim().length > 0;
+    const hasOtherPartnerDomain = joinRole !== 'partner' || partnerDomain !== 'Others' || otherPartnerDomain.trim().length > 0;
+    return (
+      hasName &&
+      hasContact &&
+      hasConsumerArea &&
+      hasConsumerHousehold &&
+      hasFarmerRegion &&
+      hasFarmerPractice &&
+      hasFarmerCrops &&
+      hasPartnerDomain &&
+      hasPartnerOrg &&
+      hasOtherArea &&
+      hasOtherHousehold &&
+      hasFarmerAcreage &&
+      hasOtherFarmerPractice &&
+      hasOtherFarmerCrops &&
+      hasOtherPartnerDomain &&
+      consentTerms
+    );
+  }, [joinName, joinContact, joinRole, partnerOrg, consumerArea, otherConsumerArea, consumerHousehold, customHouseholdSize, farmerRegion, farmerAcreage, farmerPractice, otherFarmerPractice, farmerCrops, otherFarmerCrops, partnerDomain, otherPartnerDomain, consentTerms]);
+
+  const handleSubmitArcanaIntake = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!isFormValid || isSubmittingIntake) return;
+
+    setIsSubmittingIntake(true);
+    setIntakeSubmitError(null);
+
+    const trimmedName = joinName.trim();
+    const nameParts = trimmedName.split(/\s+/).filter(Boolean);
+    const firstName = nameParts[0] || null;
+    const secondName = nameParts.length > 1 ? nameParts.slice(1).join(' ') : null;
+
+    const trimmedContact = joinContact.trim();
+    const isEmail = trimmedContact.includes('@');
+    const nowIso = new Date().toISOString();
+
+    const otherOpinionText = showOtherBasketInput ? consumerWishlist.trim() : '';
+    const opinions = [
+      ...consumerBasketItems,
+      ...(otherOpinionText ? ['Other'] : [])
+    ];
+    const opinionsOther = otherOpinionText ? [otherOpinionText] : [];
+
+    const payload: ArcanaIntakePayload = {
+      role_type: joinRole,
+      full_name: trimmedName,
+      phone_email: trimmedContact,
+      first_name: firstName,
+      second_name: secondName,
+      email: isEmail ? trimmedContact : null,
+      phone_number: !isEmail ? trimmedContact : null,
+      terms_consent_given_at: consentTerms ? nowIso : null,
+      updates_consent_given_at: consentMarketing ? nowIso : null,
+      updates_consent_withdrawn_at: consentMarketing ? null : nowIso,
+      status: 'pending',
+      source: 'arcana_founding_cohort_modal',
+      ...(joinRole === 'consumer'
+        ? {
+            neighborhood: consumerArea === 'Other Nairobi Area' ? 'Other' : consumerArea,
+            neighbourhood_other: consumerArea === 'Other Nairobi Area' ? otherConsumerArea.trim() : null,
+            family_size: consumerHousehold === 'Others' ? 'Other' : consumerHousehold,
+            family_size_other: consumerHousehold === 'Others' ? customHouseholdSize.trim() : null,
+            optional_opinions: opinions,
+            optional_opinions_other: opinionsOther
+          }
+        : {}),
+      ...(joinRole === 'farmer'
+        ? {
+            farm_location: farmerRegion,
+            farm_acreage: Number(farmerAcreage),
+            farming_practice: farmerPractice === 'Others' ? 'Other' : farmerPractice,
+            farming_practice_other: farmerPractice === 'Others' ? otherFarmerPractice.trim() : null,
+            primary_crop:
+              farmerCrops === 'Others'
+                ? { value: 'Other', ui_text: 'Others' }
+                : { value: farmerCrops, ui_text: farmerCrops },
+            primary_crop_other: farmerCrops === 'Others' ? otherFarmerCrops.trim() : null,
+            biggest_challenge: farmerNeed
+          }
+        : {}),
+      ...(joinRole === 'partner'
+        ? {
+            organisation_name: partnerOrg.trim(),
+            partnership_area:
+              partnerDomain === 'Others' ? otherPartnerDomain.trim() : partnerDomain,
+            partnership_detail: partnerProposal.trim()
+          }
+        : {})
+    };
+
+    const result = await submitArcanaIntake(payload);
+    setIsSubmittingIntake(false);
+
+    if (!result.success) {
+      setIntakeSubmitError(result.error || 'Could not submit application. Please check your details and try again.');
+      return;
+    }
+
+    setJoinSubmitted(true);
+  };
 
   const toggleConsumerBasketItem = (item: string) => {
     setConsumerBasketItems(prev => 
@@ -439,6 +570,110 @@ export const InitiativeLiveFeed: React.FC<InitiativeLiveFeedProps> = ({
       detail: 'Actively eliminating toxic diesel soot and acoustic disturbance along Nairobi residential streets through clean, solar-charged last mile mobility.'
     }
   ];
+
+  // Dynamic Supabase backend integration (public.arcana_initiatives)
+  const [remoteInitiatives, setRemoteInitiatives] = useState<ArcanaInitiativeRow[] | null>(null);
+
+  useEffect(() => {
+    let isMounted = true;
+    fetchRemoteArcanaInitiatives().then((data) => {
+      if (isMounted && data && data.length > 0) {
+        setRemoteInitiatives(data);
+      }
+    });
+    fetchDeliveryZones().then((zones) => {
+      if (isMounted) {
+        setDeliveryZones(zones);
+        setConsumerArea(prev => {
+          if (prev === 'Other Nairobi Area' || zones.includes(prev)) return prev;
+          return zones[0] || 'Other Nairobi Area';
+        });
+      }
+    });
+    fetchUiUserOptions(1).then((options) => {
+      if (isMounted) {
+        setHouseholdOptions(options);
+        setConsumerHousehold(prev => {
+          if (prev === 'Others' || options.includes(prev)) return prev;
+          return options[0] || 'Others';
+        });
+      }
+    });
+    fetchUiUserOptions(2).then((options) => {
+      if (isMounted) {
+        setBasketPreferenceOptions(options);
+      }
+    });
+    fetchUiUserOptions(3).then((options) => {
+      if (isMounted) {
+        setFarmerPracticeOptions(options);
+        setFarmerPractice(prev => {
+          if (prev === 'Others' || options.includes(prev)) return prev;
+          return options[0] || 'Others';
+        });
+      }
+    });
+    fetchUiUserOptions(4).then((options) => {
+      if (isMounted) {
+        setFarmerCropsOptions(options);
+        setFarmerCrops(prev => {
+          if (prev === 'Others' || options.includes(prev)) return prev;
+          return options[0] || 'Others';
+        });
+      }
+    });
+    fetchUiUserOptions(5).then((options) => {
+      if (isMounted) {
+        setPartnerDomainOptions(options);
+        setPartnerDomain(prev => {
+          if (prev === 'Others' || options.includes(prev)) return prev;
+          return options[0] || 'Others';
+        });
+      }
+    });
+    fetchCounties().then((countyList) => {
+      if (isMounted) {
+        setCounties(countyList);
+        setFarmerRegion(prev => (countyList.includes(prev) ? prev : countyList[0] || ''));
+      }
+    });
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  const mapRowToBatchItem = (r: ArcanaInitiativeRow): FeedBatchItem => ({
+    type: r.initiative_type,
+    product: r.product,
+    sourcingRegion: r.sourcing_region,
+    areasInRegion: r.areas_in_region || undefined,
+    predominantCrops: r.predominant_crops || undefined,
+    farmerCount: r.farmer_count || undefined,
+    lastEventDate: r.last_event_date || undefined,
+    landId: r.land_id || r.batch_number,
+    farmCode: r.farm_code || undefined,
+    certifications: r.certifications || undefined,
+    offtaking: r.offtaking_data || undefined,
+    batchNumber: r.batch_number,
+    parity: r.parity_rate || '100%',
+    image: r.image_url || '',
+    attributes: r.attributes || [],
+    detail: r.detail || undefined,
+    metric: r.metric_highlight || undefined,
+    greenType: r.green_type || undefined
+  });
+
+  const currentBatches = useMemo(() => {
+    if (remoteInitiatives && remoteInitiatives.length > 0) {
+      const filtered = remoteInitiatives.filter(r => r.initiative_type === activeTab);
+      if (filtered.length > 0) {
+        return filtered.map(mapRowToBatchItem);
+      }
+    }
+    if (activeTab === 'traceability') return traceabilityBatches;
+    if (activeTab === 'farmers') return farmerWelfareStats;
+    return greenOperationsLogs;
+  }, [remoteInitiatives, activeTab]);
 
   const renderFeedCards = (items: FeedBatchItem[]) => (
     <>
@@ -870,14 +1105,7 @@ export const InitiativeLiveFeed: React.FC<InitiativeLiveFeedProps> = ({
         {/* Auto-scrolling Content Area */}
         <div className="h-[480px] sm:h-[540px] md:h-[600px] overflow-hidden relative">
           <div className="animate-scroll-up space-y-2.5 pt-1 pb-4">
-            {/* TAB 1: TRACEABILITY ARC BATCHES */}
-            {activeTab === 'traceability' && renderFeedCards(traceabilityBatches)}
-
-            {/* TAB 2: FARMER WELFARE STATS */}
-            {activeTab === 'farmers' && renderFeedCards(farmerWelfareStats)}
-
-            {/* TAB 3: GREEN OPERATIONS STATS */}
-            {activeTab === 'green' && renderFeedCards(greenOperationsLogs)}
+            {renderFeedCards(currentBatches)}
           </div>
         </div>
       </div>
@@ -1146,10 +1374,10 @@ export const InitiativeLiveFeed: React.FC<InitiativeLiveFeedProps> = ({
                       <div className="bg-emerald-900/60 rounded-xl p-2.5 border border-emerald-700/50 flex flex-wrap items-center justify-between gap-2 text-[11px]">
                         <span className="text-emerald-200">
                           {joinRole === 'consumer' 
-                            ? `Delivery Area: ${consumerArea} · Basket: ${consumerHousehold}`
+                            ? `Delivery Area: ${consumerArea === 'Other Nairobi Area' && otherConsumerArea ? otherConsumerArea : consumerArea} · Basket: ${consumerHousehold === 'Others' && customHouseholdSize ? `${customHouseholdSize} people` : consumerHousehold}`
                             : joinRole === 'farmer'
-                            ? `Farm: ${farmerRegion} · Scale: ${farmerAcreage}`
-                            : `Organization: ${partnerOrg || 'Ecosystem Partner'} · Domain: ${partnerDomain}`
+                            ? `Farm: ${farmerRegion} · Scale: ${farmerAcreage} ${parseFloat(farmerAcreage) === 1 ? 'acre' : 'acres'}`
+                            : `Organization: ${partnerOrg || 'Ecosystem Partner'} · Domain: ${partnerDomain === 'Others' && otherPartnerDomain ? otherPartnerDomain : partnerDomain}`
                           }
                         </span>
                         <span className="font-mono text-[9px] text-amber-300 font-semibold bg-emerald-950/70 px-2 py-0.5 rounded">
@@ -1201,6 +1429,21 @@ export const InitiativeLiveFeed: React.FC<InitiativeLiveFeedProps> = ({
                       type="button"
                       onClick={() => {
                         setJoinSubmitted(false);
+                        setIntakeSubmitError(null);
+                        setConsentTerms(false);
+                        setConsentMarketing(false);
+                        setJoinName('');
+                        setJoinContact('');
+                        setPartnerOrg('');
+                        setOtherConsumerArea('');
+                        setCustomHouseholdSize('');
+                        setConsumerBasketItems([]);
+                        setShowOtherBasketInput(false);
+                        setConsumerWishlist('');
+                        setFarmerAcreage('');
+                        setOtherFarmerPractice('');
+                        setOtherFarmerCrops('');
+                        setOtherPartnerDomain('');
                       }}
                       className="text-[11px] text-stone-500 hover:text-stone-800 underline font-medium cursor-pointer"
                     >
@@ -1218,10 +1461,7 @@ export const InitiativeLiveFeed: React.FC<InitiativeLiveFeedProps> = ({
               ) : (
                 /* Interactive Waitlist Form */
                 <form 
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    setJoinSubmitted(true);
-                  }}
+                  onSubmit={handleSubmitArcanaIntake}
                   className="space-y-3.5"
                 >
                   {/* Step 1: Role Selection in one row */}
@@ -1328,14 +1568,14 @@ export const InitiativeLiveFeed: React.FC<InitiativeLiveFeedProps> = ({
                               onChange={e => setConsumerArea(e.target.value)}
                               className="w-full px-2.5 py-2 text-xs bg-white rounded-xl border border-stone-200 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-600 truncate"
                             >
-                              <option value="Kilimani / Kileleshwa">Kilimani / Kileleshwa</option>
-                              <option value="Westlands / Spring Valley">Westlands / Spring Valley</option>
-                              <option value="Karen / Langata">Karen / Langata</option>
-                              <option value="Lavington / Riverside">Lavington / Riverside</option>
-                              <option value="Runda / Gigiri / Whispers">Runda / Gigiri / Whispers</option>
-                              <option value="Parklands / Highridge">Parklands / Highridge</option>
-                              <option value="South B / South C">South B / South C</option>
-                              <option value="Ngong Road / Riara">Ngong Road / Riara</option>
+                              {deliveryZones.length === 0 && (
+                                <option value="" disabled>Select neighborhood...</option>
+                              )}
+                              {deliveryZones.map(zone => (
+                                <option key={zone} value={zone}>
+                                  {zone}
+                                </option>
+                              ))}
                               <option value="Other Nairobi Area">Other Nairobi Area</option>
                             </select>
                           </div>
@@ -1349,13 +1589,70 @@ export const InitiativeLiveFeed: React.FC<InitiativeLiveFeedProps> = ({
                               onChange={e => setConsumerHousehold(e.target.value)}
                               className="w-full px-2.5 py-2 text-xs bg-white rounded-xl border border-stone-200 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-600 truncate"
                             >
-                              <option value="Solo / Couple (1-2 people)">Solo / Couple (1-2 people)</option>
-                              <option value="Family (3-4 people)">Family (3-4 people)</option>
-                              <option value="Large Household (5+ people)">Large Household (5+ people)</option>
-                              <option value="Chef / Private Kitchen">Chef / Private Kitchen</option>
+                              {householdOptions.length === 0 && (
+                                <option value="" disabled>Select household size...</option>
+                              )}
+                              {householdOptions.map(opt => (
+                                <option key={opt} value={opt}>
+                                  {opt}
+                                </option>
+                              ))}
+                              <option value="Others">Others</option>
                             </select>
                           </div>
                         </div>
+
+                        {/* If 'Other Nairobi Area' is chosen, provide an input area */}
+                        {consumerArea === 'Other Nairobi Area' && (
+                          <div className="animate-in fade-in slide-in-from-top-1 duration-150 p-2 rounded-lg bg-stone-50/90 border border-stone-200/70">
+                            <div className="flex items-center justify-between mb-1">
+                              <label className="text-[10px] font-medium text-stone-700">
+                                Specify Nairobi area / estate *
+                              </label>
+                              <span className="text-[9px] text-stone-400">Routes map at 10+ signups</span>
+                            </div>
+                            <input
+                              type="text"
+                              required
+                              placeholder="e.g. Ruaka, Kahawa Sukari, Thome, Ridgeways..."
+                              value={otherConsumerArea}
+                              onChange={e => setOtherConsumerArea(e.target.value)}
+                              className="w-full px-2.5 py-1.5 text-xs bg-white rounded-lg border border-stone-200 focus:outline-none focus:ring-1.5 focus:ring-emerald-500/30 focus:border-emerald-600 placeholder:text-stone-400"
+                            />
+                          </div>
+                        )}
+
+                        {/* If 'Others' household size is chosen, provide an input area that takes numeric */}
+                        {consumerHousehold === 'Others' && (
+                          <div className="animate-in fade-in slide-in-from-top-1 duration-150 p-2 rounded-lg bg-stone-50/90 border border-stone-200/70">
+                            <div className="flex items-center justify-between mb-1">
+                              <label className="text-[10px] font-medium text-stone-700">
+                                Specify household headcount *
+                              </label>
+                              <span className="text-[9px] text-stone-400">Customizes portion size</span>
+                            </div>
+                            <div className="relative">
+                              <input
+                                type="number"
+                                inputMode="numeric"
+                                min="1"
+                                max="100"
+                                step="1"
+                                required
+                                placeholder="e.g. 6"
+                                value={customHouseholdSize}
+                                onChange={e => {
+                                  const val = e.target.value.replace(/[^0-9]/g, '');
+                                  setCustomHouseholdSize(val);
+                                }}
+                                className="w-full px-2.5 py-1.5 text-xs bg-white rounded-lg border border-stone-200 focus:outline-none focus:ring-1.5 focus:ring-emerald-500/30 focus:border-emerald-600 placeholder:text-stone-400 pr-14"
+                              />
+                              <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] text-stone-400 pointer-events-none font-medium">
+                                people
+                              </span>
+                            </div>
+                          </div>
+                        )}
 
                         {/* Produce or features you want in your weekly basket (optional) with Dropdown & Pills */}
                         <div className="space-y-1.5">
@@ -1377,7 +1674,9 @@ export const InitiativeLiveFeed: React.FC<InitiativeLiveFeedProps> = ({
                               disabled={consumerBasketItems.length >= 4}
                               onChange={(e) => {
                                 const selected = e.target.value;
-                                if (selected && consumerBasketItems.length < 4 && !consumerBasketItems.includes(selected)) {
+                                if (selected === '__OTHERS__') {
+                                  setShowOtherBasketInput(true);
+                                } else if (selected && consumerBasketItems.length < 4 && !consumerBasketItems.includes(selected)) {
                                   setConsumerBasketItems(prev => [...prev, selected]);
                                 }
                                 e.target.value = '';
@@ -1389,47 +1688,73 @@ export const InitiativeLiveFeed: React.FC<InitiativeLiveFeedProps> = ({
                                   ? 'Maximum 4 selections reached'
                                   : 'Select produce or basket features (up to 4)...'}
                               </option>
-                              {ALL_BASKET_PREFERENCES
+                              {basketPreferenceOptions
                                 .filter(item => !consumerBasketItems.includes(item))
                                 .map((option) => (
                                   <option key={option} value={option}>
                                     + {option}
                                   </option>
                                 ))}
+                              {!showOtherBasketInput && (
+                                <option value="__OTHERS__">+ Others</option>
+                              )}
                             </select>
                             <ChevronDown className="w-4 h-4 text-stone-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                           </div>
 
-                          {/* Selected Pills */}
+                          {/* Selected Options as Bullet Text */}
                           {consumerBasketItems.length > 0 && (
-                            <div className="flex flex-wrap gap-1.5 pt-0.5">
+                            <ul className="space-y-1 pl-1 pt-0.5">
                               {consumerBasketItems.map((item) => (
-                                <span
+                                <li
                                   key={item}
-                                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10.5px] font-medium bg-emerald-50 text-emerald-900 border border-emerald-200/90 shadow-2xs animate-in zoom-in-95 duration-150"
+                                  className="flex items-start justify-between gap-2 text-[11px] text-stone-700 leading-snug animate-in fade-in duration-150"
                                 >
-                                  <span>{item}</span>
+                                  <div className="flex items-start gap-1.5">
+                                    <span className="text-[#173b28] font-bold select-none">•</span>
+                                    <span>{item}</span>
+                                  </div>
                                   <button
                                     type="button"
                                     onClick={() => setConsumerBasketItems(prev => prev.filter(i => i !== item))}
-                                    className="w-3.5 h-3.5 rounded-full flex items-center justify-center hover:bg-emerald-200/80 text-emerald-700 hover:text-emerald-950 transition-colors cursor-pointer"
+                                    className="text-stone-400 hover:text-stone-800 transition-colors cursor-pointer shrink-0 p-0.5"
                                     title={`Remove ${item}`}
                                   >
-                                    <X className="w-2.5 h-2.5" />
+                                    <X className="w-3 h-3" />
                                   </button>
-                                </span>
+                                </li>
                               ))}
-                            </div>
+                            </ul>
                           )}
 
-                          {/* Optional write-in for custom produce requests */}
-                          <input
-                            type="text"
-                            placeholder="Or type specific custom items (e.g. heirloom carrots, baby spinach...)"
-                            value={consumerWishlist}
-                            onChange={e => setConsumerWishlist(e.target.value)}
-                            className="w-full px-3 py-2 text-xs bg-white rounded-xl border border-stone-200 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-600 placeholder:text-stone-400"
-                          />
+                          {/* Input box shown below when 'Others' is chosen */}
+                          {showOtherBasketInput && (
+                            <div className="animate-in fade-in slide-in-from-top-1 duration-150 p-2 rounded-lg bg-stone-50/90 border border-stone-200/70">
+                              <div className="flex items-center justify-between mb-1">
+                                <label className="text-[10px] font-medium text-stone-700">
+                                  Specify other produce or basket features
+                                </label>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setShowOtherBasketInput(false);
+                                    setConsumerWishlist('');
+                                  }}
+                                  className="text-stone-400 hover:text-stone-800 transition-colors cursor-pointer p-0.5"
+                                  title="Remove Others"
+                                >
+                                  <X className="w-3 h-3" />
+                                </button>
+                              </div>
+                              <input
+                                type="text"
+                                placeholder="e.g. heirloom carrots, baby spinach, organic honey..."
+                                value={consumerWishlist}
+                                onChange={e => setConsumerWishlist(e.target.value)}
+                                className="w-full px-2.5 py-1.5 text-xs bg-white rounded-lg border border-stone-200 focus:outline-none focus:ring-1.5 focus:ring-emerald-500/30 focus:border-emerald-600 placeholder:text-stone-400"
+                              />
+                            </div>
+                          )}
                         </div>
                       </div>
                     )}
@@ -1437,8 +1762,8 @@ export const InitiativeLiveFeed: React.FC<InitiativeLiveFeedProps> = ({
                     {/* EXPANDED FIELDS: FARMER */}
                     {joinRole === 'farmer' && (
                       <div className="space-y-3 animate-in fade-in duration-200">
-                        <div className="grid grid-cols-2 gap-2 sm:gap-3">
-                          <div>
+                        <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 sm:gap-3 items-end">
+                          <div className="min-w-0">
                             <label className="text-[10.5px] font-sans font-medium text-stone-700 block mb-1 truncate">
                               Farm location / county
                             </label>
@@ -1447,30 +1772,40 @@ export const InitiativeLiveFeed: React.FC<InitiativeLiveFeedProps> = ({
                               onChange={e => setFarmerRegion(e.target.value)}
                               className="w-full px-2.5 py-2 text-xs bg-white rounded-xl border border-stone-200 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-600 truncate"
                             >
-                              <option value="Kiambu County (Limuru / Lari / Tigoni)">Kiambu (Limuru / Lari / Tigoni)</option>
-                              <option value="Kinangop Plateau (Nyandarua)">Kinangop Plateau (Nyandarua)</option>
-                              <option value="Naivasha Basin (Nakuru)">Naivasha Basin (Nakuru)</option>
-                              <option value="Murang'a / Nyeri Highlands">Murang'a / Nyeri Highlands</option>
-                              <option value="Meru / Mount Kenya Slopes">Meru / Mount Kenya Slopes</option>
-                              <option value="Machakos / Eastern">Machakos / Eastern</option>
-                              <option value="Other Kenyan County">Other Kenyan County</option>
+                              {counties.length === 0 && (
+                                <option value="" disabled>Select county...</option>
+                              )}
+                              {counties.map(county => (
+                                <option key={county} value={county}>{county}</option>
+                              ))}
                             </select>
                           </div>
 
                           <div>
-                            <label className="text-[10.5px] font-sans font-medium text-stone-700 block mb-1 truncate">
-                              Cultivated farm scale
+                            <label className="text-[10.5px] font-sans font-medium text-stone-700 block mb-1 whitespace-nowrap">
+                              Farm scale (acres) *
                             </label>
-                            <select
-                              value={farmerAcreage}
-                              onChange={e => setFarmerAcreage(e.target.value)}
-                              className="w-full px-2.5 py-2 text-xs bg-white rounded-xl border border-stone-200 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-600 truncate"
-                            >
-                              <option value="< 1 Acre (Intensive Kitchen Plot)">&lt; 1 Acre (Intensive Kitchen Plot)</option>
-                              <option value="1 - 3 Acres (Smallholder Commercial)">1 - 3 Acres (Smallholder Commercial)</option>
-                              <option value="3 - 5 Acres (Medium Farm)">3 - 5 Acres (Medium Farm)</option>
-                              <option value="5+ Acres (Commercial Cooperative)">5+ Acres (Commercial Cooperative)</option>
-                            </select>
+                            <div className="relative w-20 sm:w-24 max-w-full">
+                              <input
+                                type="number"
+                                inputMode="decimal"
+                                step="any"
+                                min="0.01"
+                                required
+                                placeholder="1.5"
+                                value={farmerAcreage}
+                                onKeyDown={(e) => {
+                                  if (['-', '+', 'e', 'E'].includes(e.key)) {
+                                    e.preventDefault();
+                                  }
+                                }}
+                                onChange={e => setFarmerAcreage(e.target.value)}
+                                className="w-full px-2 py-1.5 text-xs bg-white rounded-lg border border-stone-200 focus:outline-none focus:ring-1.5 focus:ring-emerald-500/30 focus:border-emerald-600 pr-8 placeholder:text-stone-400 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                              />
+                              <span className="absolute right-1.5 top-1/2 -translate-y-1/2 text-[9px] text-stone-400 pointer-events-none font-medium">
+                                acres
+                              </span>
+                            </div>
                           </div>
                         </div>
 
@@ -1484,9 +1819,15 @@ export const InitiativeLiveFeed: React.FC<InitiativeLiveFeedProps> = ({
                               onChange={e => setFarmerPractice(e.target.value)}
                               className="w-full px-3 py-2 text-xs bg-white rounded-xl border border-stone-200 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-600"
                             >
-                              <option value="Certified Organic / Bio-Inputs">Certified Organic / Bio-Inputs</option>
-                              <option value="Transitioning to Bio-Inputs">Transitioning away from chemical sprays</option>
-                              <option value="Conventional seeking fair guaranteed payout">Conventional seeking fair guaranteed payout</option>
+                              {farmerPracticeOptions.length === 0 && (
+                                <option value="" disabled>Select farming practice...</option>
+                              )}
+                              {farmerPracticeOptions.map(opt => (
+                                <option key={opt} value={opt}>
+                                  {opt}
+                                </option>
+                              ))}
+                              <option value="Others">Others</option>
                             </select>
                           </div>
 
@@ -1494,15 +1835,57 @@ export const InitiativeLiveFeed: React.FC<InitiativeLiveFeedProps> = ({
                             <label className="text-[10.5px] font-sans font-medium text-stone-700 block mb-1">
                               Primary crops grown
                             </label>
-                            <input
-                              type="text"
+                            <select
                               value={farmerCrops}
                               onChange={e => setFarmerCrops(e.target.value)}
-                              placeholder="e.g. Sukuma wiki, spinach, carrots, herbs..."
                               className="w-full px-3 py-2 text-xs bg-white rounded-xl border border-stone-200 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-600"
-                            />
+                            >
+                              {farmerCropsOptions.length === 0 && (
+                                <option value="" disabled>Select primary crops...</option>
+                              )}
+                              {farmerCropsOptions.map(opt => (
+                                <option key={opt} value={opt}>
+                                  {opt}
+                                </option>
+                              ))}
+                              <option value="Others">Others</option>
+                            </select>
                           </div>
                         </div>
+
+                        {/* If 'Others' farming practice is chosen, show compact input box below */}
+                        {farmerPractice === 'Others' && (
+                          <div className="animate-in fade-in slide-in-from-top-1 duration-150 p-2 rounded-lg bg-stone-50/90 border border-stone-200/70">
+                            <label className="text-[10px] font-medium text-stone-700 block mb-1">
+                              Specify your farming practice *
+                            </label>
+                            <input
+                              type="text"
+                              required
+                              placeholder="e.g. Hydroponic greenhouse, permaculture, agroforestry..."
+                              value={otherFarmerPractice}
+                              onChange={e => setOtherFarmerPractice(e.target.value)}
+                              className="w-full px-2.5 py-1.5 text-xs bg-white rounded-lg border border-stone-200 focus:outline-none focus:ring-1.5 focus:ring-emerald-500/30 focus:border-emerald-600 placeholder:text-stone-400"
+                            />
+                          </div>
+                        )}
+
+                        {/* If 'Others' primary crops is chosen, show compact input box below */}
+                        {farmerCrops === 'Others' && (
+                          <div className="animate-in fade-in slide-in-from-top-1 duration-150 p-2 rounded-lg bg-stone-50/90 border border-stone-200/70">
+                            <label className="text-[10px] font-medium text-stone-700 block mb-1">
+                              Specify primary crops grown *
+                            </label>
+                            <input
+                              type="text"
+                              required
+                              placeholder="e.g. Purple cabbage, strawberries, courgettes, macadamia..."
+                              value={otherFarmerCrops}
+                              onChange={e => setOtherFarmerCrops(e.target.value)}
+                              className="w-full px-2.5 py-1.5 text-xs bg-white rounded-lg border border-stone-200 focus:outline-none focus:ring-1.5 focus:ring-emerald-500/30 focus:border-emerald-600 placeholder:text-stone-400"
+                            />
+                          </div>
+                        )}
 
                         <div>
                           <label className="text-[10.5px] font-sans font-medium text-stone-700 block mb-1">
@@ -1549,15 +1932,35 @@ export const InitiativeLiveFeed: React.FC<InitiativeLiveFeedProps> = ({
                               onChange={e => setPartnerDomain(e.target.value)}
                               className="w-full px-3 py-2 text-xs bg-white rounded-xl border border-stone-200 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-600"
                             >
-                              <option value="Cold-Chain Logistics & Solar Storage">Cold-Chain Logistics &amp; Solar Storage</option>
-                              <option value="Electric Delivery Fleet / Swappable EV">Electric Delivery Fleet / Swappable EV</option>
-                              <option value="Organic Bio-Inputs & Microbial Soil Health">Organic Bio-Inputs &amp; Microbial Soil Health</option>
-                              <option value="Lab Chromatography & Food Residue Testing">Lab Chromatography &amp; Food Residue Testing</option>
-                              <option value="Culinary / Hospitality Commercial Buyer">Culinary / Hospitality Commercial Buyer</option>
-                              <option value="Impact Capital & Carbon Offset Verification">Impact Capital &amp; Carbon Offset Verification</option>
+                              {partnerDomainOptions.length === 0 && (
+                                <option value="" disabled>Select collaboration domain...</option>
+                              )}
+                              {partnerDomainOptions.map(opt => (
+                                <option key={opt} value={opt}>
+                                  {opt}
+                                </option>
+                              ))}
+                              <option value="Others">Others</option>
                             </select>
                           </div>
                         </div>
+
+                        {/* If 'Others' partnership domain is chosen, show compact input box below */}
+                        {partnerDomain === 'Others' && (
+                          <div className="animate-in fade-in slide-in-from-top-1 duration-150 p-2 rounded-lg bg-stone-50/90 border border-stone-200/70">
+                            <label className="text-[10px] font-medium text-stone-700 block mb-1">
+                              Specify partnership collaboration domain *
+                            </label>
+                            <input
+                              type="text"
+                              required
+                              placeholder="e.g. Agri-fintech credit scoring, packaging innovation, cold-storage IoT..."
+                              value={otherPartnerDomain}
+                              onChange={e => setOtherPartnerDomain(e.target.value)}
+                              className="w-full px-2.5 py-1.5 text-xs bg-white rounded-lg border border-stone-200 focus:outline-none focus:ring-1.5 focus:ring-emerald-500/30 focus:border-emerald-600 placeholder:text-stone-400"
+                            />
+                          </div>
+                        )}
 
                         <div>
                           <label className="text-[10.5px] font-sans font-medium text-stone-700 block mb-1">
@@ -1610,23 +2013,86 @@ export const InitiativeLiveFeed: React.FC<InitiativeLiveFeedProps> = ({
                         />
                       </div>
                     </div>
+
+                    {/* Consent and terms acceptance checkboxes */}
+                    <div className="space-y-2 pt-2.5 border-t border-stone-200/60">
+                      <label className="flex items-start gap-2.5 text-[11px] text-stone-600 cursor-pointer select-none">
+                        <input
+                          type="checkbox"
+                          required
+                          checked={consentTerms}
+                          onChange={e => setConsentTerms(e.target.checked)}
+                          className="mt-0.5 h-3.5 w-3.5 rounded border-stone-300 text-[#173b28] focus:ring-[#173b28] cursor-pointer shrink-0 accent-[#173b28]"
+                        />
+                        <span className="leading-snug">
+                          I accept the{' '}
+                          <a 
+                            href="#terms" 
+                            onClick={(e) => e.preventDefault()} 
+                            className="text-[#173b28] font-semibold underline underline-offset-2 hover:text-emerald-900"
+                          >
+                            Terms and Conditions
+                          </a>{' '}
+                          and consent to data processing under the{' '}
+                          <a 
+                            href="#privacy" 
+                            onClick={(e) => e.preventDefault()} 
+                            className="text-[#173b28] font-semibold underline underline-offset-2 hover:text-emerald-900"
+                          >
+                            Privacy Statement
+                          </a>
+                          . <span className="text-emerald-800 font-semibold">*</span>
+                        </span>
+                      </label>
+
+                      <label className="flex items-start gap-2.5 text-[11px] text-stone-600 cursor-pointer select-none">
+                        <input
+                          type="checkbox"
+                          checked={consentMarketing}
+                          onChange={e => setConsentMarketing(e.target.checked)}
+                          className="mt-0.5 h-3.5 w-3.5 rounded border-stone-300 text-[#173b28] focus:ring-[#173b28] cursor-pointer shrink-0 accent-[#173b28]"
+                        />
+                        <span className="leading-snug">
+                          I agree to receive notifications and updates and offers (opt out anytime).
+                        </span>
+                      </label>
+                    </div>
                   </div>
+
+                  {intakeSubmitError && (
+                    <div className="px-3 py-2 rounded-xl bg-red-50 border border-red-200 text-red-800 text-[11px] font-medium">
+                      {intakeSubmitError}
+                    </div>
+                  )}
 
                   {/* Action Bar */}
                   <div className="flex items-center justify-end gap-2 pt-3 border-t border-stone-200/90">
                     <button
                       type="button"
-                      onClick={() => setShowJoinModal(false)}
+                      onClick={() => {
+                        setIntakeSubmitError(null);
+                        setShowJoinModal(false);
+                      }}
                       className="px-3.5 py-2 rounded-xl text-stone-600 hover:text-stone-900 text-xs font-semibold cursor-pointer"
                     >
                       Cancel
                     </button>
                     <button
                       type="submit"
-                      className="px-5 py-2 rounded-xl bg-[#173b28] hover:bg-[#122e1f] text-white font-bold text-xs transition-all cursor-pointer shadow-xs flex items-center gap-2 group whitespace-nowrap"
+                      disabled={!isFormValid || isSubmittingIntake}
+                      className={`px-5 py-2 rounded-xl font-bold text-xs transition-all flex items-center gap-2 group whitespace-nowrap ${
+                        isFormValid && !isSubmittingIntake
+                          ? 'bg-[#173b28] hover:bg-[#122e1f] text-white cursor-pointer shadow-xs active:scale-98'
+                          : 'bg-stone-200 text-stone-400 cursor-not-allowed shadow-none select-none'
+                      }`}
+                      title={!isFormValid ? "Please fill in all required areas and accept terms to proceed" : undefined}
                     >
-                      <span>Claim Spot #069 / 100</span>
-                      <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+                      <span>
+                        {isSubmittingIntake
+                          ? 'Submitting...'
+                          : `Claim Spot #${assignedTicket ? String(assignedTicket).padStart(3, '0') : '069'} / 100`}
+                      </span>
+                      <ArrowRight className={`w-3.5 h-3.5 transition-transform ${isFormValid && !isSubmittingIntake ? 'group-hover:translate-x-0.5' : ''}`} />
                     </button>
                   </div>
                 </form>

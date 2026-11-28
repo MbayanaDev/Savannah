@@ -5,7 +5,6 @@ import {
   LogOut, 
   Check,
   MapPin,
-  ChevronDown,
   Plus,
   Trash2,
   X,
@@ -13,18 +12,28 @@ import {
   Home,
   Briefcase,
   Users,
+  ShieldCheck,
+  Smartphone,
+  Save,
   LogIn,
-  UserPlus
+  Building,
+  Navigation,
+  User,
+  Sparkles
 } from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
 import { NAIROBI_NEIGHBORHOODS } from '../../data/neighborhoods';
+import { MPesaLogo } from '../icons/MPesaLogo';
 import savannahLogo from '../../assets/images/savannah_logo.png';
+import mpesaLogoImg from '../../assets/images/mpesa_logo.png';
+import arcanaDoorImg from '../../assets/images/arcana_door.png';
 
 export const ProfilePage: React.FC = () => {
   const {
     currentUser,
     signOut,
     signInWithGoogle,
+    updateUserProfile,
     savedAddresses,
     setSavedAddresses,
     activeSavedAddress,
@@ -36,27 +45,83 @@ export const ProfilePage: React.FC = () => {
   } = useStore();
 
   const [isLoadingGoogle, setIsLoadingGoogle] = useState(false);
-  const [isAddressesExpanded, setIsAddressesExpanded] = useState(false);
+
+  // Basic Information & Mobile State
+  const [phoneInput, setPhoneInput] = useState('');
+  const [isMpesaSame, setIsMpesaSame] = useState(true);
+  const [mpesaPhoneInput, setMpesaPhoneInput] = useState('');
+  const [phoneError, setPhoneError] = useState('');
+  const [isArcanaMember, setIsArcanaMember] = useState(false);
+  const [isSavingBasicInfo, setIsSavingBasicInfo] = useState(false);
+
+  // Delivery Addresses Container State
   const [isAddingAddress, setIsAddingAddress] = useState(false);
   const [newLabel, setNewLabel] = useState('Home');
   const [newRegion, setNewRegion] = useState('Kilimani');
   const [newStreet, setNewStreet] = useState('');
   const [newApartment, setNewApartment] = useState('');
   const [newInstructions, setNewInstructions] = useState('');
-  const [formError, setFormError] = useState('');
+  const [addressFormError, setAddressFormError] = useState('');
 
-  const getAddressIcon = (label?: string, iconName?: string) => {
-    const key = `${iconName || ''} ${label || ''}`.toLowerCase();
-    if (key.includes('home')) {
-      return <Home className="w-3.5 h-3.5 text-emerald-700 shrink-0" />;
+  const normalizeKenyaPhone = (phone?: string): string => {
+    if (!phone) return '';
+    const digits = phone.replace(/\D/g, '');
+    if (digits.startsWith('254') && digits.length >= 11) {
+      return ('0' + digits.slice(3)).slice(0, 10);
     }
-    if (key.includes('work') || key.includes('office')) {
-      return <Briefcase className="w-3.5 h-3.5 text-stone-600 shrink-0" />;
+    return digits.slice(0, 10);
+  };
+
+  const sanitizePhoneInput = (val: string): string => {
+    let digits = val.replace(/\D/g, '');
+    if (digits.startsWith('254')) {
+      digits = '0' + digits.slice(3);
     }
-    if (key.includes('friend') || key.includes('family')) {
-      return <Users className="w-3.5 h-3.5 text-stone-600 shrink-0" />;
+    return digits.slice(0, 10);
+  };
+
+  // Sync state when currentUser changes
+  useEffect(() => {
+    if (currentUser) {
+      setPhoneInput(normalizeKenyaPhone(currentUser.phone));
+      setIsMpesaSame(currentUser.isMpesaSame ?? true);
+      setMpesaPhoneInput(normalizeKenyaPhone(currentUser.mpesaPhone || currentUser.phone));
+      setIsArcanaMember(currentUser.isArcanaMember ?? false);
     }
-    return <MapPin className="w-3.5 h-3.5 text-emerald-700 shrink-0" />;
+  }, [currentUser]);
+
+  const handleSaveBasicInfo = () => {
+    setPhoneError('');
+
+    const cleanPhone = phoneInput.trim();
+    if (cleanPhone) {
+      if (cleanPhone.length !== 10 || (!cleanPhone.startsWith('01') && !cleanPhone.startsWith('07'))) {
+        setPhoneError('Mobile number must be 10 digits starting with 01 or 07 (e.g. 0712345678 or 0112345678)');
+        return;
+      }
+    }
+
+    let finalMpesa = cleanPhone;
+    if (!isMpesaSame && cleanPhone) {
+      const cleanMpesa = mpesaPhoneInput.trim();
+      if (cleanMpesa.length !== 10 || (!cleanMpesa.startsWith('01') && !cleanMpesa.startsWith('07'))) {
+        setPhoneError('Safaricom M-Pesa number must be 10 digits starting with 01 or 07 (e.g. 0712345678 or 0112345678)');
+        return;
+      }
+      finalMpesa = cleanMpesa;
+    }
+
+    setIsSavingBasicInfo(true);
+    updateUserProfile({
+      phone: cleanPhone || undefined,
+      isMpesaSame,
+      mpesaPhone: finalMpesa || undefined,
+      isArcanaMember,
+    });
+    showToast('Basic information and mobile details saved', 'success');
+    setTimeout(() => {
+      setIsSavingBasicInfo(false);
+    }, 400);
   };
 
   const handleSignOut = async () => {
@@ -66,14 +131,28 @@ export const ProfilePage: React.FC = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleGoogleSignup = async () => {
+  const handleGoogleSignIn = async () => {
     setIsLoadingGoogle(true);
     try {
       await signInWithGoogle();
-      showToast('Signed in successfully', 'success');
     } finally {
       setIsLoadingGoogle(false);
     }
+  };
+
+  // Addresses Handlers
+  const getAddressIcon = (label?: string) => {
+    const key = (label || '').toLowerCase();
+    if (key.includes('home')) {
+      return <Home className="w-4 h-4 text-emerald-700 shrink-0" />;
+    }
+    if (key.includes('work') || key.includes('office')) {
+      return <Briefcase className="w-4 h-4 text-stone-600 shrink-0" />;
+    }
+    if (key.includes('friend') || key.includes('family')) {
+      return <Users className="w-4 h-4 text-stone-600 shrink-0" />;
+    }
+    return <MapPin className="w-4 h-4 text-emerald-700 shrink-0" />;
   };
 
   const handleDeleteAddress = (id: string, e: React.MouseEvent) => {
@@ -89,33 +168,31 @@ export const ProfilePage: React.FC = () => {
     showToast(`Removed "${addressToDelete?.label || 'Address'}"`, 'info');
   };
 
-  const handleOpenAddAddress = (e?: React.MouseEvent) => {
-    if (e) e.stopPropagation();
+  const handleOpenAddAddress = () => {
     if (savedAddresses.length >= 4) {
-      showToast('Maximum of 4 saved addresses reached', 'warning');
+      showToast('Maximum of 4 saved addresses allowed', 'warning');
       return;
     }
-    setIsAddressesExpanded(true);
     setIsAddingAddress(true);
-    setFormError('');
+    setAddressFormError('');
   };
 
   const handleSaveNewAddress = (e: React.FormEvent) => {
     e.preventDefault();
     if (savedAddresses.length >= 4) {
-      setFormError('You can only save up to 4 addresses. Please delete one first.');
+      setAddressFormError('Maximum of 4 saved addresses allowed. Please remove one first.');
       return;
     }
     if (!newLabel.trim()) {
-      setFormError('Please provide an address label (e.g. Home, Work).');
+      setAddressFormError('Please provide an address label (e.g. Home, Work).');
       return;
     }
     if (!newStreet.trim()) {
-      setFormError('Please enter street / road name.');
+      setAddressFormError('Please enter street or road name.');
       return;
     }
     if (!newApartment.trim()) {
-      setFormError('Please enter building / apartment / house details.');
+      setAddressFormError('Please enter building, apartment, or house details.');
       return;
     }
 
@@ -134,7 +211,8 @@ export const ProfilePage: React.FC = () => {
     setNewStreet('');
     setNewApartment('');
     setNewInstructions('');
-    setFormError('');
+    setAddressFormError('');
+    showToast('Address added to your profile', 'success');
   };
 
   useEffect(() => {
@@ -155,7 +233,7 @@ export const ProfilePage: React.FC = () => {
 
   return (
     <div
-      className="fixed inset-0 z-50 overflow-hidden bg-black/50 backdrop-blur-xs flex justify-end animate-in fade-in duration-200"
+      className="fixed inset-0 z-50 overflow-hidden bg-black/60 backdrop-blur-xs flex justify-end animate-in fade-in duration-200"
       onClick={() => {
         setViewMode('store');
         setActiveMobileTab('shop');
@@ -163,18 +241,35 @@ export const ProfilePage: React.FC = () => {
       onTouchMove={(e) => { if (e.target === e.currentTarget) e.preventDefault(); }}
       role="dialog"
       aria-modal="true"
-      aria-label="Account Profile"
+      aria-label="User Profile"
     >
       <div
-        className="relative w-[85vw] max-w-[85vw] h-full bg-[#FBF9F5] rounded-none shadow-2xl flex flex-col border-l border-stone-200 animate-in slide-in-from-right duration-300 overflow-hidden"
+        className="relative w-full sm:w-[90vw] md:w-[75vw] lg:w-[60vw] max-w-4xl h-full bg-[#FBF9F5] rounded-none shadow-2xl flex flex-col border-l border-stone-200 animate-in slide-in-from-right duration-300 overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Modal Top Header */}
-        <div className="bg-white border-b border-stone-200/90 px-4 sm:px-6 py-2.5 sm:py-3 flex items-center justify-between shrink-0 shadow-2xs">
-          <h2 className="font-display font-bold text-base sm:text-lg text-stone-900 leading-tight">
-            Account Profile
-          </h2>
+        {/* Top Header */}
+        <div className="bg-white border-b border-stone-200 px-4 sm:px-6 py-3 sm:py-3.5 flex items-center justify-between shrink-0 shadow-2xs">
+          <div>
+            <h2 className="font-display font-bold text-base sm:text-lg text-stone-900 leading-tight">
+              User Profile
+            </h2>
+            <p className="text-[11px] text-stone-500">
+              Your basic, payment and delivery info
+            </p>
+          </div>
+
           <div className="flex items-center gap-2">
+            {currentUser && (
+              <button
+                type="button"
+                onClick={handleSignOut}
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-rose-600 hover:text-rose-700 hover:bg-rose-50 px-2.5 py-1.5 rounded-lg border border-rose-200 transition-colors cursor-pointer"
+                title="Signout"
+              >
+                <LogOut className="w-3.5 h-3.5 shrink-0" />
+                <span>Signout</span>
+              </button>
+            )}
             <button
               onClick={() => {
                 setViewMode('store');
@@ -182,277 +277,370 @@ export const ProfilePage: React.FC = () => {
               }}
               className="w-8 h-8 rounded-full hover:bg-stone-100 active:scale-95 text-stone-500 hover:text-stone-800 flex items-center justify-center transition-colors cursor-pointer"
               aria-label="Close"
-              title="Close modal"
+              title="Close profile"
             >
               <X className="w-4 h-4" />
             </button>
           </div>
         </div>
 
-        {/* Modal Scrollable Body */}
+        {/* Scrollable Body */}
         <div className="flex-1 overflow-y-auto overscroll-contain px-4 sm:px-6 py-5 sm:py-6 space-y-6">
           {!currentUser ? (
-            /* Guest / Signed Out State: Unified container with Log In and Sign Up */
-            <div className="bg-white rounded-2xl border border-stone-200 p-6 sm:p-8 shadow-xs max-w-md mx-auto space-y-6">
-              {/* Brand Logo & Intro */}
-              <div className="text-center space-y-2">
-                <div className="flex items-center justify-center mx-auto">
-                  <img
-                    src={savannahLogo}
-                    alt="Savannah Fresh"
-                    className="h-14 sm:h-16 w-auto max-w-[220px] object-contain drop-shadow-xs"
-                  />
-                </div>
-                <p className="text-xs sm:text-sm text-stone-500 max-w-sm mx-auto">
-                  Your direct link to freshly harvested highland produce from Kenyan smallholder farmers.
+            /* First-Time Onboarding / Google Auth Sign In (No boilerplate cards) */
+            <div className="bg-white rounded-2xl border border-stone-200 p-6 sm:p-10 shadow-xs max-w-md mx-auto text-center space-y-6 animate-in fade-in">
+              <div className="flex justify-center">
+                <img
+                  src={savannahLogo}
+                  alt="Savannah Fresh"
+                  className="h-16 w-auto max-w-[220px] object-contain drop-shadow-xs"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <h3 className="font-display font-bold text-lg sm:text-xl text-stone-900">
+                  Welcome to Savannah Fresh
+                </h3>
+                <p className="text-xs sm:text-sm text-stone-600 leading-relaxed max-w-sm mx-auto">
+                  Sign in with Google to securely load your KYC profile, save your Safaricom M-Pesa payment number, and manage delivery addresses.
                 </p>
               </div>
 
-              {/* CTAs stacked one on top of the other */}
-              <div className="flex flex-col gap-4 pt-1">
-                {/* 1. Log In CTA Block (Top) */}
-                <div className="p-4 sm:p-5 rounded-xl bg-stone-50/90 border border-stone-200 text-left space-y-3">
-                  <div className="space-y-1">
-                    <div className="inline-flex items-center gap-1.5 text-[10px] sm:text-[11px] font-semibold text-[#173b28] uppercase tracking-wider">
-                      <LogIn className="w-3.5 h-3.5" />
-                      <span>Log In</span>
-                    </div>
-                    <h3 className="font-display font-bold text-sm sm:text-base text-stone-900 leading-snug">
-                      Returning Customer
-                    </h3>
-                    <p className="text-xs text-stone-500 leading-relaxed">
-                      Access saved addresses and track ongoing harvest deliveries.
-                    </p>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={handleGoogleSignup}
-                    disabled={isLoadingGoogle}
-                    className="w-full flex items-center justify-center gap-2.5 py-2.5 px-4 rounded-xl bg-white hover:bg-stone-100 active:scale-98 text-stone-800 font-semibold text-xs sm:text-sm border border-stone-300 shadow-2xs hover:shadow-xs transition-all cursor-pointer disabled:opacity-60"
-                    aria-label="Log in with Google"
-                  >
-                    <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+              <div className="pt-2">
+                <button
+                  type="button"
+                  onClick={handleGoogleSignIn}
+                  disabled={isLoadingGoogle}
+                  className="w-full flex items-center justify-center gap-3 py-3 px-5 rounded-xl bg-[#173b28] hover:bg-[#122e20] active:scale-98 text-white font-semibold text-sm shadow-sm hover:shadow transition-all cursor-pointer disabled:opacity-60"
+                  aria-label="Sign in with Google"
+                >
+                  <div className="w-5 h-5 rounded-full bg-white flex items-center justify-center shrink-0">
+                    <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" aria-hidden="true">
                       <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
                       <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
                       <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z" />
                       <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z" />
                     </svg>
-                    <span className="truncate">
-                      {isLoadingGoogle ? 'Signing in...' : 'Log In with Google'}
-                    </span>
-                  </button>
-                </div>
-
-                {/* 2. Sign Up CTA Block (Bottom / Stacked) */}
-                <div className="p-4 sm:p-5 rounded-xl bg-[#173b28]/5 border border-[#173b28]/20 text-left space-y-3">
-                  <div className="space-y-1">
-                    <div className="inline-flex items-center gap-1.5 text-[10px] sm:text-[11px] font-semibold text-[#173b28] uppercase tracking-wider">
-                      <UserPlus className="w-3.5 h-3.5" />
-                      <span>Sign Up</span>
-                    </div>
-                    <h3 className="font-display font-bold text-sm sm:text-base text-stone-900 leading-snug">
-                      New Member
-                    </h3>
-                    <p className="text-xs text-stone-600 leading-relaxed">
-                      Create an account for one-click checkout and harvest member deals.
-                    </p>
                   </div>
+                  <span>{isLoadingGoogle ? 'Connecting with Google...' : 'Sign in with Google'}</span>
+                </button>
+              </div>
 
-                  <button
-                    type="button"
-                    onClick={handleGoogleSignup}
-                    disabled={isLoadingGoogle}
-                    className="w-full flex items-center justify-center gap-2.5 py-2.5 px-4 rounded-xl bg-[#173b28] hover:bg-[#122e20] active:scale-98 text-white font-semibold text-xs sm:text-sm shadow-xs hover:shadow transition-all cursor-pointer disabled:opacity-60"
-                    aria-label="Sign up with Google"
-                  >
-                    <svg className="w-4 h-4 shrink-0 bg-white rounded-full p-0.5" viewBox="0 0 24 24" aria-hidden="true">
-                      <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
-                      <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
-                      <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z" />
-                      <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z" />
-                    </svg>
-                    <span className="truncate">
-                      {isLoadingGoogle ? 'Signing up...' : 'Sign Up with Google'}
-                    </span>
-                  </button>
-                </div>
+              <div className="pt-2 border-t border-stone-100 flex items-center justify-center gap-2 text-[11px] text-stone-500">
+                <ShieldCheck className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+                <span>Instant KYC identity verification &amp; secure session</span>
               </div>
             </div>
           ) : (
-            /* Signed-In Profile View */
+            /* Signed In: The 3 Dedicated Profile Areas / Containers */
             <div className="space-y-6">
-              {/* Profile Header Hero Card */}
-              <div className="bg-white rounded-xl border border-stone-200/90 p-3.5 sm:p-4 shadow-2xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 sm:gap-4">
-                <div className="flex items-center gap-3">
-                  {currentUser.avatarUrl ? (
-                    <img
-                      src={currentUser.avatarUrl}
-                      alt={currentUser.name}
-                      className="w-11 h-11 sm:w-12 sm:h-12 rounded-full object-cover border border-[#173b28]/15 shadow-2xs shrink-0"
-                    />
-                  ) : (
-                    <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-[#173b28] text-white flex items-center justify-center text-sm sm:text-base font-bold font-display shadow-2xs shrink-0">
-                      {currentUser.name
-                        ? currentUser.name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()
-                        : 'SF'}
+              
+              {/* =========================================================================
+                  CONTAINER 1: BASIC INFORMATION (KYC, MOBILE & MPESA, MEMBERSHIP)
+                  ========================================================================= */}
+              <section className="bg-white rounded-2xl border border-stone-200 shadow-xs overflow-hidden">
+                {/* Container Header */}
+                <div className="px-5 py-3.5 bg-gradient-to-r from-stone-50 to-emerald-50/30 border-b border-stone-200/80 flex items-center justify-between">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-7 h-7 rounded-lg bg-[#173b28] text-white flex items-center justify-center shadow-2xs">
+                      <User className="w-4 h-4" />
                     </div>
-                  )}
-
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      <h1 className="font-display font-bold text-base sm:text-lg text-stone-900 tracking-tight leading-tight">
-                        {currentUser.name}
-                      </h1>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-y-0.5 gap-x-3 mt-0.5 text-xs text-stone-600">
-                      <div className="flex items-center gap-1">
-                        <Mail className="w-3 h-3 text-stone-400" />
-                        <span>{currentUser.email}</span>
-                      </div>
-                      {currentUser.phone && (
-                        <div className="flex items-center gap-1 font-mono">
-                          <Phone className="w-3 h-3 text-stone-400" />
-                          <span>{currentUser.phone}</span>
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="mt-1 flex items-center gap-1">
-                      {activeSavedAddress ? (
-                        <span className="inline-flex items-center gap-1 text-xs text-stone-600">
-                          <MapPin className="w-3 h-3 text-stone-400 shrink-0" />
-                          <span className="text-stone-500">Default:</span>
-                          <span className="font-medium text-stone-800">
-                            {activeSavedAddress.label} ({activeSavedAddress.region})
-                          </span>
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 text-xs text-stone-500">
-                          <MapPin className="w-3 h-3 text-stone-400 shrink-0" />
-                          <span>No default address selected</span>
-                        </span>
-                      )}
+                    <div>
+                      <h3 className="font-display font-bold text-sm sm:text-base text-stone-900 leading-tight">
+                        Basic Information
+                      </h3>
+                      <p className="text-[11px] text-stone-500">
+                        Provided via Google signup and your saved details
+                      </p>
                     </div>
                   </div>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={handleSignOut}
-                  className="self-end sm:self-center inline-flex items-center gap-1 text-xs text-rose-600 hover:text-rose-700 hover:bg-rose-50 px-2.5 py-1 rounded-md border border-rose-200 transition-colors cursor-pointer"
-                >
-                  <LogOut className="w-3 h-3" />
-                  <span>Sign out</span>
-                </button>
-              </div>
-
-              {/* Delivery Addresses Section */}
-              <div className="bg-[#FCFBF8] rounded-xl border border-stone-200 shadow-2xs overflow-hidden transition-all">
-                {/* Header with Chevron toggle */}
-                <button
-                  type="button"
-                  onClick={() => setIsAddressesExpanded(prev => !prev)}
-                  className="w-full px-5 py-4 bg-[#FCFBF8] hover:bg-stone-50/80 flex items-center justify-between text-left transition-colors cursor-pointer group"
-                  aria-expanded={isAddressesExpanded}
-                >
-                  <div className="flex items-center gap-2.5 min-w-0 pr-3">
-                    <MapPin className="w-5 h-5 text-[#173b28] shrink-0" />
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <h3 className="font-display font-extrabold text-base sm:text-lg text-stone-900 tracking-tight group-hover:text-[#173b28] transition-colors truncate">
-                          Delivery Addresses
-                        </h3>
-                        <span className="px-1.5 py-0.2 rounded-full text-[10px] font-mono font-bold bg-[#173b28]/10 text-[#173b28]">
-                          {savedAddresses.length}/4
-                        </span>
+                {/* Container Body - Unified Identity, Contact & Payment */}
+                <div className="p-5 sm:p-6 space-y-3">
+                  {/* Identity & KYC Info */}
+                  <div className="flex items-center gap-4 flex-wrap sm:flex-nowrap">
+                    {currentUser.avatarUrl ? (
+                      <div className="relative shrink-0">
+                        <img
+                          src={currentUser.avatarUrl}
+                          alt={currentUser.name}
+                          className="w-14 h-14 rounded-full object-cover border-2 border-emerald-700/20 shadow-xs"
+                        />
+                        <div className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-emerald-600 border-2 border-white flex items-center justify-center text-white">
+                          <Check className="w-3 h-3 stroke-[3]" />
+                        </div>
                       </div>
-                      <div className="text-xs text-stone-500 mt-0.5 truncate">
-                        {savedAddresses.length === 0 ? (
-                          <span className="text-stone-500">No addresses saved yet — click to add</span>
-                        ) : activeSavedAddress ? (
-                          <span className="flex items-center gap-1.5">
-                            <span className="text-stone-400">Default:</span>
-                            <span className="font-semibold text-stone-800">{activeSavedAddress.label}</span>
-                            <span className="text-stone-300">•</span>
-                            <span className="text-emerald-800 font-medium">{activeSavedAddress.region}</span>
-                            {activeSavedAddress.apartment && (
-                              <span className="text-stone-400 hidden sm:inline truncate">({activeSavedAddress.apartment})</span>
-                            )}
-                          </span>
-                        ) : (
-                          <span>Select or manage your Nairobi drop-off locations</span>
-                        )}
+                    ) : (
+                      <div className="w-14 h-14 rounded-full bg-[#173b28] text-white flex items-center justify-center text-lg font-bold font-display shadow-xs shrink-0">
+                        {currentUser.name
+                          ? currentUser.name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()
+                          : 'SF'}
                       </div>
-                    </div>
-                  </div>
+                    )}
 
-                  <div className="w-8 h-8 rounded-full bg-stone-100 group-hover:bg-stone-200 text-stone-600 group-hover:text-stone-900 flex items-center justify-center transition-colors shrink-0">
-                    <ChevronDown className={`w-4 h-4 transition-transform duration-200 ${isAddressesExpanded ? 'rotate-180' : ''}`} />
-                  </div>
-                </button>
+                    <div className="space-y-1 flex-1 min-w-0">
+                      <h4 className="font-display font-bold text-base sm:text-lg text-stone-900 truncate">
+                        {currentUser.name}
+                      </h4>
 
-                {/* Collapsible Content */}
-                {isAddressesExpanded && (
-                  <div className="p-4 sm:p-5 pt-3 sm:pt-4 space-y-4 border-t border-stone-200/80">
-                    {/* Section: Your drop-off locations */}
-                    <div className="flex items-center justify-between px-0.5">
-                      <div className="flex items-center gap-2">
-                        <span className="font-display font-bold text-stone-900 text-sm tracking-tight">
-                          Your drop-off locations
-                        </span>
-                        <span className="text-[11px] font-mono font-semibold px-2 py-0.5 rounded-full bg-stone-200/70 text-stone-700">
-                          {savedAddresses.length}
-                        </span>
+                      <div className="flex flex-wrap items-center gap-y-1.5 gap-x-3.5 text-xs text-stone-600 pt-0.5">
+                        {/* Email */}
+                        <div className="flex items-center gap-1.5">
+                          <Mail className="w-3.5 h-3.5 text-stone-400 shrink-0" />
+                          <span>{currentUser.email}</span>
+                        </div>
+
+                        {/* Gender */}
+                        <div className="flex items-center gap-1.5">
+                          <User className="w-3.5 h-3.5 text-stone-400 shrink-0" />
+                          <span className="text-stone-500">Gender:</span>
+                          <span className="font-medium text-stone-800">{currentUser.gender || 'Male'}</span>
+                        </div>
                       </div>
 
-                      <div className="flex items-center gap-2">
-                        {savedAddresses.length < 4 && !isAddingAddress && (
+                      {/* Savannah Arcana Member Toggle */}
+                      <div className="pt-1">
+                        <label className="inline-flex items-center gap-2.5 cursor-pointer select-none">
                           <button
                             type="button"
-                            onClick={handleOpenAddAddress}
-                            className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 hover:text-emerald-800 hover:underline transition-colors cursor-pointer"
+                            role="switch"
+                            aria-checked={isArcanaMember}
+                            onClick={() => setIsArcanaMember(!isArcanaMember)}
+                            className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-hidden ${
+                              isArcanaMember ? 'bg-[#173b28]' : 'bg-stone-300'
+                            }`}
                           >
-                            <Plus className="w-3 h-3 stroke-[2.5]" />
-                            <span>add address</span>
+                            <span
+                              aria-hidden="true"
+                              className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out ${
+                                isArcanaMember ? 'translate-x-4' : 'translate-x-0'
+                              }`}
+                            />
                           </button>
-                        )}
-                        <span className="text-[10px] text-stone-400 italic">
-                          up to 4 addresses
-                        </span>
+                          <span className="inline-flex items-center gap-1.5">
+                            <img 
+                              src={arcanaDoorImg} 
+                              alt="Arcana" 
+                              className={`w-3.5 h-3.5 object-contain shrink-0 rounded-xs transition-opacity ${!isArcanaMember ? 'opacity-70 grayscale-[20%]' : ''}`} 
+                            />
+                            <span className={isArcanaMember ? "text-[11px] font-semibold text-stone-800" : "text-[10px] font-medium text-stone-500"}>
+                              {isArcanaMember ? 'Savannah Arcana Member' : 'Not a Savannah Arcana Member'}
+                            </span>
+                          </span>
+                        </label>
+                      </div>
+                    </div>
+                  </div>
+
+                  {phoneError && (
+                    <div className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2">
+                      <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                      <span>{phoneError}</span>
+                    </div>
+                  )}
+
+                  {/* Compact Mobile Phone & M-Pesa Section */}
+                  <div className="space-y-2 pt-0.5">
+                    {/* Mobile Phone Input */}
+                    <div className="space-y-1">
+                      <label className="block text-xs font-semibold text-stone-700">
+                        Mobile Phone Number
+                      </label>
+                      <div className="relative">
+                        <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-stone-400">
+                          <Phone className="w-4 h-4" />
+                        </div>
+                        <input
+                          type="tel"
+                          inputMode="numeric"
+                          pattern="[0-9]*"
+                          maxLength={10}
+                          value={phoneInput}
+                          onChange={(e) => {
+                            setPhoneInput(sanitizePhoneInput(e.target.value));
+                            setPhoneError('');
+                          }}
+                          placeholder="e.g. 0712345678 or 0112345678"
+                          className="w-full pl-9 pr-3 py-2 text-xs sm:text-sm rounded-xl border border-stone-300 bg-white focus:outline-none focus:ring-2 focus:ring-[#173b28]/20 focus:border-[#173b28] font-mono shadow-2xs"
+                        />
                       </div>
                     </div>
 
-                    {/* Add Address Form */}
-                    {isAddingAddress && (
-                      <form onSubmit={handleSaveNewAddress} className="bg-stone-50/80 rounded-xl border border-stone-200 p-4 space-y-3.5 shadow-2xs">
+                    {/* M-Pesa Toggle Row: Leading Image, Text, and Toggle in a Row */}
+                    <div className="flex items-center justify-between gap-3 pt-1">
+                      <div className="flex items-center gap-2.5">
+                        <img src={mpesaLogoImg} alt="M-Pesa" className="h-6 sm:h-7 w-auto object-contain shrink-0" />
+                        <span className="text-xs font-medium text-stone-800">
+                          This is my Safaricom M-Pesa number
+                        </span>
+                      </div>
+
+                      {/* Toggle Switch */}
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={isMpesaSame}
+                        onClick={() => setIsMpesaSame(!isMpesaSame)}
+                        className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-hidden ${
+                          isMpesaSame ? 'bg-[#009A44]' : 'bg-stone-300'
+                        }`}
+                      >
+                        <span
+                          aria-hidden="true"
+                          className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out ${
+                            isMpesaSame ? 'translate-x-4' : 'translate-x-0'
+                          }`}
+                        />
+                      </button>
+                    </div>
+
+                    {/* When toggled OFF: provide M-Pesa number input area with leading M-Pesa image */}
+                    {!isMpesaSame && (
+                      <div className="pt-1.5 space-y-1 animate-in fade-in slide-in-from-top-1 duration-200">
                         <div className="flex items-center justify-between">
-                          <h4 className="font-display font-bold text-xs uppercase tracking-wider text-stone-700">
-                            Add New Address ({savedAddresses.length + 1} of 4)
-                          </h4>
+                          <label className="block text-[11px] font-semibold text-stone-700">
+                            Specify Safaricom M-Pesa Number
+                          </label>
+                          <span className={`text-[10px] font-mono ${
+                            mpesaPhoneInput.length === 10 && (mpesaPhoneInput.startsWith('01') || mpesaPhoneInput.startsWith('07'))
+                              ? 'text-emerald-700 font-semibold'
+                              : mpesaPhoneInput.length > 0
+                              ? 'text-amber-600'
+                              : 'text-stone-400'
+                          }`}>
+                            {mpesaPhoneInput.length}/10 digits
+                          </span>
+                        </div>
+                        <div className="relative">
+                          <div className="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none">
+                            <img src={mpesaLogoImg} alt="M-Pesa" className="h-5 w-auto object-contain shrink-0" />
+                          </div>
+                          <input
+                            type="tel"
+                            inputMode="numeric"
+                            pattern="[0-9]*"
+                            maxLength={10}
+                            value={mpesaPhoneInput}
+                            onChange={(e) => {
+                              setMpesaPhoneInput(sanitizePhoneInput(e.target.value));
+                              setPhoneError('');
+                            }}
+                            placeholder="e.g. 0712345678 or 0112345678"
+                            className="w-full pl-18 pr-3 py-2 text-xs sm:text-sm rounded-lg border border-stone-300 bg-white focus:outline-none focus:ring-1 focus:ring-[#009A44] font-mono shadow-2xs"
+                          />
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Container Footer */}
+                <div className="px-5 pb-4 pt-1 flex items-center justify-end">
+                  <button
+                    type="button"
+                    onClick={handleSaveBasicInfo}
+                    disabled={isSavingBasicInfo}
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-white bg-[#173b28] hover:bg-[#122e20] active:scale-95 px-3.5 py-1.5 rounded-lg shadow-2xs transition-all cursor-pointer disabled:opacity-60"
+                  >
+                    <Save className="w-3.5 h-3.5" />
+                    <span>{isSavingBasicInfo ? 'Saving...' : 'Save'}</span>
+                  </button>
+                </div>
+              </section>
+
+              {/* =========================================================================
+                  CONTAINER 3: MAXIMUM OF 4 ADDRESSES
+                  ========================================================================= */}
+              <section className="bg-white rounded-2xl border border-stone-200 shadow-xs overflow-hidden">
+                {/* Container Header */}
+                <div className="px-5 py-3.5 bg-gradient-to-r from-stone-50 to-emerald-50/20 border-b border-stone-200/80 flex items-center justify-between">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-7 h-7 rounded-lg bg-[#173b28] text-white flex items-center justify-center shadow-2xs">
+                      <MapPin className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <h3 className="font-display font-bold text-sm sm:text-base text-stone-900 leading-tight">
+                          Delivery Addresses
+                        </h3>
+                        <span className="text-xs font-bold text-[#173b28]">
+                          ({savedAddresses.length}/4 saved)
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-stone-500">
+                        Add a maximum of 4 frequent drop-off locations
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Container Body */}
+                <div className="p-5 sm:p-6 space-y-4">
+                  {/* Notice if 4/4 limit reached */}
+                  {savedAddresses.length >= 4 && !isAddingAddress && (
+                    <div className="p-3 rounded-xl bg-amber-50/80 border border-amber-200 text-amber-800 text-xs flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <AlertCircle className="w-4 h-4 text-amber-700 shrink-0" />
+                        <span>Maximum of 4 delivery addresses reached. Delete an existing address to add a new one.</span>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Delivery Addresses Modal */}
+                  {isAddingAddress && (
+                    <div 
+                      className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150"
+                      onClick={() => {
+                        setIsAddingAddress(false);
+                        setAddressFormError('');
+                      }}
+                      role="dialog"
+                      aria-modal="true"
+                      aria-label="Delivery Addresses Modal"
+                    >
+                      <div 
+                        className="bg-white rounded-2xl shadow-2xl border border-stone-200 w-full max-w-lg p-5 sm:p-6 space-y-4 animate-in zoom-in-95 duration-150 overflow-hidden"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <div className="flex items-center justify-between border-b border-stone-100 pb-3">
+                          <div className="flex items-center gap-2.5">
+                            <div className="w-8 h-8 rounded-xl bg-[#173b28] text-white flex items-center justify-center shadow-2xs">
+                              <MapPin className="w-4 h-4" />
+                            </div>
+                            <div>
+                              <h4 className="font-display font-bold text-sm sm:text-base text-stone-900 leading-tight">
+                                Delivery Addresses Modal
+                              </h4>
+                              <p className="text-[11px] text-stone-500">
+                                Add delivery address ({savedAddresses.length + 1} of 4)
+                              </p>
+                            </div>
+                          </div>
                           <button
                             type="button"
                             onClick={() => {
                               setIsAddingAddress(false);
-                              setFormError('');
+                              setAddressFormError('');
                             }}
-                            className="p-1 text-stone-400 hover:text-stone-700 rounded-md hover:bg-stone-200/60 cursor-pointer"
+                            className="w-7 h-7 flex items-center justify-center rounded-full hover:bg-stone-100 text-stone-400 hover:text-stone-700 transition-colors cursor-pointer"
+                            aria-label="Close dialog"
                           >
                             <X className="w-4 h-4" />
                           </button>
                         </div>
 
-                        {formError && (
+                        {addressFormError && (
                           <div className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2">
                             <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-                            <span>{formError}</span>
+                            <span>{addressFormError}</span>
                           </div>
                         )}
 
-                        <div className="space-y-3">
+                        <form onSubmit={handleSaveNewAddress} className="space-y-3.5 text-xs">
+                          {/* Label Preset Buttons */}
                           <div>
-                            <label className="block text-[11px] font-semibold text-stone-600 mb-1">
+                            <label className="block text-[11px] font-semibold text-stone-700 mb-1.5">
                               Address Label
                             </label>
                             <div className="flex items-center gap-1.5 mb-2 flex-wrap">
@@ -461,9 +649,9 @@ export const ProfilePage: React.FC = () => {
                                   key={preset}
                                   type="button"
                                   onClick={() => setNewLabel(preset)}
-                                  className={`text-xs px-2.5 py-1 rounded-md border transition-all cursor-pointer ${
+                                  className={`text-xs px-2.5 py-1 rounded-lg border transition-all cursor-pointer ${
                                     newLabel === preset 
-                                      ? 'bg-[#173b28] text-white border-[#173b28]' 
+                                      ? 'bg-[#173b28] text-white border-[#173b28] font-semibold' 
                                       : 'bg-white text-stone-600 border-stone-200 hover:border-stone-300'
                                   }`}
                                 >
@@ -475,23 +663,24 @@ export const ProfilePage: React.FC = () => {
                               type="text"
                               value={newLabel}
                               onChange={e => setNewLabel(e.target.value)}
-                              placeholder="e.g. Home, Office, Gym"
-                              className="w-full text-xs px-3 py-2 rounded-lg border border-stone-300 bg-white focus:outline-none focus:ring-1 focus:ring-[#173b28] focus:border-[#173b28]"
+                              placeholder="e.g. Home, Work, Gym"
+                              className="w-full text-xs px-3 py-2 rounded-lg border border-stone-300 bg-white focus:outline-none focus:ring-1 focus:ring-[#173b28]"
                               required
                             />
                           </div>
 
+                          {/* Neighborhood & Street */}
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <div>
-                              <label className="block text-[11px] font-semibold text-stone-600 mb-1">
-                                Nairobi Neighborhood / Area
+                              <label className="block text-[11px] font-semibold text-stone-700 mb-1">
+                                Nairobi Neighborhood / Zone
                               </label>
                               <select
                                 value={newRegion}
                                 onChange={e => setNewRegion(e.target.value)}
-                                className="w-full text-xs px-3 py-2 rounded-lg border border-stone-300 bg-white focus:outline-none focus:ring-1 focus:ring-[#173b28] focus:border-[#173b28] cursor-pointer"
+                                className="w-full text-xs px-3 py-2 rounded-lg border border-stone-300 bg-white focus:outline-none focus:ring-1 focus:ring-[#173b28] cursor-pointer"
                               >
-                                {NAIROBI_NEIGHBORHOODS.map(nh => {
+                                {NAIROBI_NEIGHBORHOODS.map((nh: any) => {
                                   const name = nh.name.split('&')[0].trim();
                                   return (
                                     <option key={nh.id} value={name}>
@@ -503,7 +692,7 @@ export const ProfilePage: React.FC = () => {
                             </div>
 
                             <div>
-                              <label className="block text-[11px] font-semibold text-stone-600 mb-1">
+                              <label className="block text-[11px] font-semibold text-stone-700 mb-1">
                                 Street / Road
                               </label>
                               <input
@@ -511,162 +700,174 @@ export const ProfilePage: React.FC = () => {
                                 value={newStreet}
                                 onChange={e => setNewStreet(e.target.value)}
                                 placeholder="e.g. Dennis Pritt Road"
-                                className="w-full text-xs px-3 py-2 rounded-lg border border-stone-300 bg-white focus:outline-none focus:ring-1 focus:ring-[#173b28] focus:border-[#173b28]"
+                                className="w-full text-xs px-3 py-2 rounded-lg border border-stone-300 bg-white focus:outline-none focus:ring-1 focus:ring-[#173b28]"
                                 required
                               />
                             </div>
                           </div>
 
+                          {/* Building / Apartment */}
                           <div>
-                            <label className="block text-[11px] font-semibold text-stone-600 mb-1">
+                            <label className="block text-[11px] font-semibold text-stone-700 mb-1">
                               Building / Apartment / House #
                             </label>
                             <input
                               type="text"
                               value={newApartment}
                               onChange={e => setNewApartment(e.target.value)}
-                              placeholder="e.g. Silver Oak Court, Apt 3B"
-                              className="w-full text-xs px-3 py-2 rounded-lg border border-stone-300 bg-white focus:outline-none focus:ring-1 focus:ring-[#173b28] focus:border-[#173b28]"
+                              placeholder="e.g. Silver Oak Court, Apartment 3B"
+                              className="w-full text-xs px-3 py-2 rounded-lg border border-stone-300 bg-white focus:outline-none focus:ring-1 focus:ring-[#173b28]"
                               required
                             />
                           </div>
 
+                          {/* Drop-off Instructions */}
                           <div>
-                            <label className="block text-[11px] font-semibold text-stone-600 mb-1">
+                            <label className="block text-[11px] font-semibold text-stone-700 mb-1">
                               Drop-off Instructions (Optional)
                             </label>
                             <input
                               type="text"
                               value={newInstructions}
                               onChange={e => setNewInstructions(e.target.value)}
-                              placeholder="e.g. Ring buzzer 3B. Gate code 4022. Call on arrival."
-                              className="w-full text-xs px-3 py-2 rounded-lg border border-stone-300 bg-white focus:outline-none focus:ring-1 focus:ring-[#173b28] focus:border-[#173b28]"
+                              placeholder="e.g. Ring buzzer 3B. Leave with reception if away."
+                              className="w-full text-xs px-3 py-2 rounded-lg border border-stone-300 bg-white focus:outline-none focus:ring-1 focus:ring-[#173b28]"
                             />
                           </div>
-                        </div>
 
-                        <div className="flex items-center justify-end gap-2 pt-2">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setIsAddingAddress(false);
-                              setFormError('');
-                            }}
-                            className="px-3 py-1.5 text-xs text-stone-600 hover:text-stone-800 rounded-lg border border-stone-200 bg-white hover:bg-stone-50 cursor-pointer"
-                          >
-                            Cancel
-                          </button>
-                          <button
-                            type="submit"
-                            className="px-4 py-1.5 text-xs font-semibold text-white bg-[#173b28] hover:bg-[#1f4e35] rounded-lg shadow-2xs cursor-pointer active:scale-98 transition-all"
-                          >
-                            Save Address
-                          </button>
-                        </div>
-                      </form>
-                    )}
-
-                    {/* Empty State */}
-                    {savedAddresses.length === 0 ? (
-                      <div className="bg-stone-50/70 rounded-xl border border-dashed border-stone-300 p-6 sm:p-8 text-center space-y-3">
-                        <div className="w-10 h-10 rounded-full bg-emerald-100/80 text-[#173b28] mx-auto flex items-center justify-center shadow-2xs">
-                          <MapPin className="w-5 h-5" />
-                        </div>
-                        <div className="space-y-1">
-                          <h4 className="font-display font-bold text-stone-900 text-sm">
-                            No delivery addresses saved yet
-                          </h4>
-                          <p className="text-xs text-stone-500 max-w-sm mx-auto">
-                            Add up to 4 frequent Nairobi delivery locations (Home, Work, or Family) for lightning-fast checkout.
-                          </p>
-                        </div>
-                        {!isAddingAddress && (
-                          <button
-                            type="button"
-                            onClick={handleOpenAddAddress}
-                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#173b28] hover:bg-[#1f4e35] text-white text-xs font-semibold shadow-2xs cursor-pointer active:scale-98 transition-all"
-                          >
-                            <Plus className="w-3.5 h-3.5" />
-                            <span>Add Delivery Address</span>
-                          </button>
-                        )}
-                      </div>
-                    ) : (
-                      /* Address Cards Grid: Matching Delivery Address Modal */
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3">
-                        {savedAddresses.map((addr) => {
-                          const Icon = getAddressIcon(addr.label, addr.iconName);
-                          const isSelected = activeSavedAddress?.id === addr.id;
-
-                          return (
-                            <div
-                              key={addr.id}
-                              onClick={() => selectAddress(addr.id)}
-                              className={`group relative flex flex-col justify-between p-3 rounded-xl border transition-all cursor-pointer text-left ${
-                                isSelected
-                                  ? 'bg-emerald-50/20 border-emerald-700 shadow-xs ring-1 ring-emerald-700/20'
-                                  : 'bg-white hover:bg-stone-50/70 border-stone-200/90 hover:border-stone-300 shadow-2xs'
-                              }`}
+                          {/* Form Actions */}
+                          <div className="flex items-center justify-end gap-2 pt-3 border-t border-stone-100">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setIsAddingAddress(false);
+                                setAddressFormError('');
+                              }}
+                              className="px-3.5 py-1.5 text-xs text-stone-600 hover:text-stone-800 rounded-lg border border-stone-200 bg-white hover:bg-stone-50 cursor-pointer transition-colors"
                             >
-                              <div className="space-y-1">
-                                {/* Row 1: Header with Leading Icon, Label, Default badge, and Delete button */}
-                                <div className="flex items-center justify-between gap-1.5 mb-0.5">
-                                  <div className="flex items-center gap-1.5 min-w-0">
-                                    {Icon}
-                                    <span className="font-display font-bold text-stone-900 text-xs break-words">
-                                      {addr.label}
-                                    </span>
-                                    {isSelected && (
-                                      <span className="text-[9.5px] font-semibold bg-emerald-100 text-emerald-800 px-1.5 py-0.2 rounded leading-none shrink-0">
-                                        Default
-                                      </span>
-                                    )}
-                                  </div>
-                                  <button
-                                    type="button"
-                                    onClick={(e) => handleDeleteAddress(addr.id, e)}
-                                    className="w-5 h-5 flex items-center justify-center rounded text-stone-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer shrink-0"
-                                    title={`Delete ${addr.label}`}
-                                    aria-label={`Delete ${addr.label}`}
-                                  >
-                                    <Trash2 className="w-3 h-3" />
-                                  </button>
-                                </div>
+                              Cancel
+                            </button>
+                            <button
+                              type="submit"
+                              className="px-4 py-1.5 text-xs font-semibold text-white bg-[#173b28] hover:bg-[#122e20] rounded-lg shadow-2xs cursor-pointer active:scale-98 transition-all"
+                            >
+                              Save Address ({savedAddresses.length + 1}/4)
+                            </button>
+                          </div>
+                        </form>
+                      </div>
+                    </div>
+                  )}
 
-                                {/* Row 2: Street / Road */}
-                                <div className="text-stone-800 text-xs font-semibold leading-snug break-words">
+                  {/* Empty State when 0 addresses exist */}
+                  {savedAddresses.length === 0 && !isAddingAddress ? (
+                    <div className="bg-stone-50/70 rounded-xl border border-dashed border-stone-300 p-8 text-center space-y-3">
+                      <div className="w-11 h-11 rounded-full bg-emerald-100 text-[#173b28] mx-auto flex items-center justify-center shadow-2xs">
+                        <MapPin className="w-5 h-5" />
+                      </div>
+                      <div className="space-y-1">
+                        <h4 className="font-display font-bold text-stone-900 text-sm sm:text-base">
+                          No delivery addresses added yet
+                        </h4>
+                        <p className="text-xs text-stone-500 max-w-sm mx-auto">
+                          You haven&apos;t created any delivery addresses yet. Add your primary home, work, or family address (up to 4) for one-click checkout.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleOpenAddAddress}
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#173b28] hover:bg-[#122e20] text-white text-xs font-semibold shadow-2xs cursor-pointer active:scale-98 transition-all"
+                      >
+                        <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
+                        <span>Add First Address (1 of 4)</span>
+                      </button>
+                    </div>
+                  ) : (
+                    /* Saved Addresses List / Grid */
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      {savedAddresses.map((addr) => {
+                        const Icon = getAddressIcon(addr.label);
+                        const isSelected = activeSavedAddress?.id === addr.id;
+
+                        return (
+                          <div
+                            key={addr.id}
+                            onClick={() => selectAddress(addr.id)}
+                            className={`group relative flex flex-col justify-between p-3.5 rounded-xl border transition-all cursor-pointer text-left ${
+                              isSelected
+                                ? 'bg-emerald-50/30 border-emerald-700 shadow-xs ring-1 ring-emerald-700/20'
+                                : 'bg-white hover:bg-stone-50/80 border-stone-200/90 hover:border-stone-300 shadow-2xs'
+                            }`}
+                          >
+                            <div className="space-y-1.5">
+                              {/* Header Row */}
+                              <div className="flex items-center justify-between gap-1.5">
+                                <div className="flex items-center gap-1.5 min-w-0">
+                                  {Icon}
+                                  <span className="font-display font-bold text-stone-900 text-xs truncate">
+                                    {addr.label}
+                                  </span>
+                                  {isSelected && (
+                                    <span className="text-[9.5px] font-semibold bg-emerald-100 text-emerald-800 px-1.5 py-0.2 rounded shrink-0">
+                                      Default
+                                    </span>
+                                  )}
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={(e) => handleDeleteAddress(addr.id, e)}
+                                  className="w-6 h-6 flex items-center justify-center rounded text-stone-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer shrink-0"
+                                  title={`Delete ${addr.label}`}
+                                  aria-label={`Delete ${addr.label}`}
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+
+                              {/* Street & Region */}
+                              <div>
+                                <div className="text-stone-900 text-xs font-semibold leading-snug">
                                   {addr.street}
                                 </div>
-
-                                {/* Row 3: Delivery Region */}
-                                {addr.region && (
-                                  <div className="text-emerald-800 text-[11px] font-medium leading-snug break-words">
-                                    {addr.region}
-                                  </div>
-                                )}
-
-                                {/* Row 4: Apartment */}
-                                <div className="text-stone-600 text-[11.5px] leading-snug break-words">
-                                  {addr.apartment}
+                                <div className="text-emerald-800 text-[11px] font-medium">
+                                  {addr.region}, Nairobi
                                 </div>
-
-                                {/* Row 5: Instructions */}
-                                {addr.instructions && (
-                                  <div className="pt-0.5 text-[10px] text-stone-500 italic leading-tight break-words">
-                                    &ldquo;{addr.instructions}&rdquo;
-                                  </div>
-                                )}
                               </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
 
-              {/* Delivery Addresses Section ends */}
+                              {/* Apartment */}
+                              <div className="text-stone-600 text-xs">
+                                {addr.apartment}
+                              </div>
+
+                              {/* Instructions */}
+                              {addr.instructions && (
+                                <div className="text-[10px] text-stone-500 italic pt-0.5">
+                                  &ldquo;{addr.instructions}&rdquo;
+                                </div>
+                              )}
+                            </div>
+
+                            {/* Select / Default status footer */}
+                            <div className="mt-3 pt-2 border-t border-stone-100 flex items-center justify-between text-[11px]">
+                              {isSelected ? (
+                                <span className="text-emerald-700 font-semibold flex items-center gap-1">
+                                  <Check className="w-3 h-3 stroke-[3]" />
+                                  <span>Selected for delivery</span>
+                                </span>
+                              ) : (
+                                <span className="text-stone-400 group-hover:text-stone-600 transition-colors">
+                                  Click to set as default
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              </section>
+
             </div>
           )}
         </div>

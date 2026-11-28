@@ -1,48 +1,43 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Zap } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
+import { fetchRemoteHeroBanners, fetchRemoteLiveFeedThreads, RemoteLiveFeedThreadItem } from '../lib/supabaseService';
 
 interface CarouselImage {
   id: string;
   image: string;
+  imageDark?: string | null;
   alt: string;
+  title: string;
+  linkUrl: string;
+  linkLabel?: string | null;
+  targetSection?: string | null;
+  badgeText?: string | null;
 }
 
-const CAROUSEL_IMAGES: CarouselImage[] = [
-  {
-    id: 'harvest-basket',
-    image: '/src/assets/images/hero_fresh_produce_basket_1792228072880.jpg',
-    alt: 'Highland organic fresh produce basket with greens, avocados and sourdough'
-  },
-  {
-    id: 'hass-avocado',
-    image: '/src/assets/images/product_hass_avocado_1792228088344.jpg',
-    alt: "Tree-ripened Murang'a creamy Hass avocados"
-  },
-  {
-    id: 'spinach-kale',
-    image: '/src/assets/images/product_spinach_kale_1792228088029.jpg',
-    alt: 'Misty highland fresh organic spinach and crisp curly sukuma kale'
-  },
-  {
-    id: 'passion-fruit',
-    image: '/src/assets/images/product_passion_fruit_1792228088974.jpg',
-    alt: 'Sweet golden Kenyan passion fruits'
-  },
-  {
-    id: 'highland-aromatics',
-    image: '/src/assets/images/category_aromatics_1792245411534.jpg',
-    alt: 'Vibrant highland dhania coriander, garlic, ginger and chilies'
-  },
-  {
-    id: 'artisan-sourdough',
-    image: '/src/assets/images/product_sourdough_loaf_1792228088760.jpg',
-    alt: 'Crispy stone-ground artisan sourdough loaf'
-  }
-];
-
 export const HeroBanner: React.FC = () => {
+  const [carouselSlides, setCarouselSlides] = useState<CarouselImage[]>([]);
+  const [remoteTickerThreads, setRemoteTickerThreads] = useState<RemoteLiveFeedThreadItem[] | null>(null);
   const [isPaused, setIsPaused] = useState(false);
+
+  // Fetch dynamic hero banners and live feed ticker threads from Supabase backend
+  useEffect(() => {
+    let isMounted = true;
+    fetchRemoteHeroBanners().then((remoteBanners) => {
+      if (isMounted && remoteBanners && remoteBanners.length > 0) {
+        setCarouselSlides(remoteBanners);
+      }
+    });
+
+    fetchRemoteLiveFeedThreads().then((threads) => {
+      if (isMounted && threads && threads.length > 0) {
+        setRemoteTickerThreads(threads);
+      }
+    });
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
   const sentinelRef = useRef<HTMLDivElement>(null);
   const subcategoriesBarRef = useRef<HTMLDivElement>(null);
   const [isSticky, setIsSticky] = useState(false);
@@ -158,6 +153,7 @@ export const HeroBanner: React.FC = () => {
   const { 
     selectedNeighborhood, 
     setIsNeighborhoodModalOpen,
+    categories,
     selectedCategory,
     selectedSubcategory,
     setSelectedSubcategory,
@@ -166,85 +162,80 @@ export const HeroBanner: React.FC = () => {
     showToast
   } = useStore();
 
-  // Duplicate items to form a seamless infinite loop in the thread feed
-  const feedItems = [
-    ...CAROUSEL_IMAGES,
-    ...CAROUSEL_IMAGES,
-    ...CAROUSEL_IMAGES
-  ];
+  // Dynamic items for seamless continuous looping
+  const feedItems = carouselSlides.length > 0
+    ? (carouselSlides.length === 1
+        ? [carouselSlides[0], carouselSlides[0], carouselSlides[0], carouselSlides[0]]
+        : [...carouselSlides, ...carouselSlides, ...carouselSlides])
+    : [];
 
-  // Dynamic live feed ticker items with delivery ETA & farm dispatch updates
-  const tickerItems = [
-    {
-      id: 'dispatch',
-      image: '/src/assets/images/hero_fresh_produce_basket_1792228072880.jpg',
-      content: (
-        <>
-          <span>Dispatching now to </span>
-          <strong className="text-[#173b28] underline decoration-[#173b28]/30 font-semibold">{selectedNeighborhood.name}</strong>
-          <span className="text-stone-500"> ({selectedNeighborhood.minMins}-{selectedNeighborhood.maxMins} mins ETA)</span>
-        </>
-      )
-    },
-    {
-      id: 'spinach',
-      image: '/src/assets/images/product_spinach_kale_1792228088029.jpg',
-      content: (
-        <>
-          <span>Limuru Highland Farm: </span>
-          <strong className="text-[#173b28]">Morning mist harvest</strong>
-          <span className="text-stone-500"> collards &amp; spinach packed</span>
-        </>
-      )
-    },
-    {
-      id: 'avocado',
-      image: '/src/assets/images/product_hass_avocado_1792228088344.jpg',
-      content: (
-        <>
-          <span>Murang&apos;a Organic: </span>
-          <strong className="text-[#173b28]">Grade 1 Hass avocados</strong>
-          <span className="text-stone-500"> ripe &amp; creamy</span>
-        </>
-      )
-    },
-    {
-      id: 'sourdough',
-      image: '/src/assets/images/product_sourdough_loaf_1792228088760.jpg',
-      content: (
-        <>
-          <span>Hearth Bakery Tigoni: </span>
-          <strong className="text-[#173b28]">Fresh warm crusty sourdough</strong>
-          <span className="text-stone-500"> pulled from stone deck</span>
-        </>
-      )
-    },
-    {
-      id: 'passion-fruit',
-      image: '/src/assets/images/product_passion_fruit_1792228088974.jpg',
-      content: (
-        <>
-          <span>Embu Orchards: </span>
-          <strong className="text-[#173b28]">Tree-ripened purple passion fruits</strong>
-          <span className="text-stone-500"> arrived at refrigerated hub</span>
-        </>
-      )
-    },
-    {
-      id: 'cutoff',
-      image: '/src/assets/images/hero_fresh_produce_basket_1792228072880.jpg',
-      content: (
-        <>
-          <span>Order before </span>
-          <strong className="text-[#173b28]">11:00 AM</strong>
-          <span> for afternoon arrival · </span>
-          <span className="text-stone-500">Lipa na M-Pesa native</span>
-        </>
-      )
+  // Helper to interpolate dynamic variables like {neighborhood} and {eta}
+  const interpolateThreadText = (text?: string | null): string => {
+    if (!text) return '';
+    return text
+      .replace(/\{neighborhood\}/gi, selectedNeighborhood.name)
+      .replace(/\{eta\}/gi, `${selectedNeighborhood.minMins}-${selectedNeighborhood.maxMins}`);
+  };
+
+  const handleTickerItemClick = (
+    e: React.MouseEvent,
+    actionType?: string | null,
+    linkUrl?: string | null
+  ) => {
+    e.stopPropagation();
+    const effectiveAction = actionType || 'scroll_to_section';
+
+    if (effectiveAction === 'open_neighborhood_modal' || linkUrl === '#neighborhood-modal') {
+      setIsNeighborhoodModalOpen(true);
+      return;
     }
-  ];
 
-  const fullTickerList = [...tickerItems, ...tickerItems];
+    if (effectiveAction === 'scroll_to_section') {
+      const targetId = (linkUrl && linkUrl.startsWith('#')) ? linkUrl.replace('#', '') : 'produce-catalog';
+      const el = document.getElementById(targetId);
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth' });
+        return;
+      }
+    }
+
+    if (effectiveAction === 'open_url' && linkUrl && !linkUrl.startsWith('#')) {
+      window.location.href = linkUrl;
+      return;
+    }
+
+    setIsNeighborhoodModalOpen(true);
+  };
+
+  // Dynamic live feed ticker items strictly loaded from Supabase public.live_feed_threads
+  const tickerItems = (remoteTickerThreads && remoteTickerThreads.length > 0)
+    ? remoteTickerThreads.map((thread) => {
+        const prefix = interpolateThreadText(thread.prefixText);
+        const highlight = interpolateThreadText(thread.highlightText);
+        const suffix = interpolateThreadText(thread.suffixText);
+
+        return {
+          id: thread.id,
+          image: thread.imageUrl,
+          isLivePulse: thread.isLivePulse,
+          actionType: thread.actionType,
+          linkUrl: thread.linkUrl,
+          content: (
+            <>
+              {prefix && <span>{prefix}</span>}
+              <strong className="text-[#173b28] underline decoration-[#173b28]/30 font-semibold">{highlight}</strong>
+              {suffix && <span className="text-stone-500">{suffix}</span>}
+            </>
+          )
+        };
+      })
+    : [];
+
+  const fullTickerList = tickerItems.length > 0
+    ? (tickerItems.length === 1
+        ? [tickerItems[0], tickerItems[0], tickerItems[0], tickerItems[0]]
+        : [...tickerItems, ...tickerItems])
+    : [];
 
   // Subcategories to display depending on selected category (linked to Supabase tables)
   const visibleSubcategories = selectedCategory === 'All'
@@ -398,11 +389,26 @@ export const HeroBanner: React.FC = () => {
     );
   };
 
-  const handleFlashLightingClick = () => {
-    // Flash harvest button action
-    showToast('⚡ Flash Harvest: Showing popular fast-moving highland items!', 'info');
-    setSelectedSubcategory(null);
-    setSelectedCategory('All');
+  const handleBannerClick = (slide: CarouselImage) => {
+    // If target_section corresponds to a category, activate that category
+    if (slide.targetSection && slide.targetSection !== 'produce-catalog') {
+      const targetLower = slide.targetSection.toLowerCase();
+      const match = categories.find((c) => c.toLowerCase() === targetLower);
+      if (match) {
+        setSelectedCategory(match);
+        showToast(`Filtered to ${match}`, 'info');
+      }
+    }
+
+    if (slide.linkUrl && slide.linkUrl.startsWith('#')) {
+      const targetId = slide.linkUrl.replace('#', '');
+      const el = document.getElementById(targetId);
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth' });
+        return;
+      }
+    }
+
     const catalog = document.getElementById('produce-catalog');
     if (catalog) {
       catalog.scrollIntoView({ behavior: 'smooth' });
@@ -414,82 +420,105 @@ export const HeroBanner: React.FC = () => {
       className="w-full relative select-none transition-[padding-bottom] duration-150"
       style={{ paddingBottom: isSticky ? `${barHeight}px` : '0px' }}
     >
-      {/* 1. Live Feed above the carousel - 0 margin left & right */}
-      <div className="relative w-full m-0 p-0 bg-stone-100/90 border-y border-stone-200/80 py-1.5 z-20">
-        <div className="w-full overflow-hidden m-0 p-0">
-          <div 
-            className="animate-ticker cursor-pointer flex items-center gap-8 m-0 p-0"
-            onClick={() => setIsNeighborhoodModalOpen(true)}
-            title="Click to view delivery details or change neighborhood"
-          >
-            {fullTickerList.map((item, idx) => (
-              <div key={`${item.id}-${idx}`} className="flex items-center gap-2 shrink-0 pr-4">
-                {/* Leading Live Pulsing Dot */}
-                <span className="relative flex h-2 w-2 shrink-0">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#173b28] opacity-75"></span>
-                  <span className="relative inline-flex rounded-full h-2 w-2 bg-[#173b28]"></span>
-                </span>
+      {/* 1. Live Feed above the carousel - renders dynamically from public.live_feed_threads */}
+      {fullTickerList.length > 0 && (
+        <div className="relative w-full m-0 p-0 bg-stone-100/90 border-y border-stone-200/80 py-1.5 z-20">
+          <div className="w-full overflow-hidden m-0 p-0">
+            <div 
+              className="animate-ticker cursor-pointer flex items-center gap-8 m-0 p-0"
+              onClick={() => setIsNeighborhoodModalOpen(true)}
+              title="Click to view delivery details or change neighborhood"
+            >
+              {fullTickerList.map((item, idx) => (
+                <div 
+                  key={`${item.id}-${idx}`} 
+                  className="flex items-center gap-2 shrink-0 pr-4 hover:opacity-85 transition-opacity"
+                  onClick={(e) => handleTickerItemClick(e, item.actionType, item.linkUrl)}
+                >
+                  {/* Leading Live Pulsing Dot */}
+                  {item.isLivePulse !== false && (
+                    <span className="relative flex h-2 w-2 shrink-0">
+                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#173b28] opacity-75"></span>
+                      <span className="relative inline-flex rounded-full h-2 w-2 bg-[#173b28]"></span>
+                    </span>
+                  )}
 
-                {/* Icon Image Thumbnail */}
-                <img
-                  src={item.image}
-                  alt=""
-                  className="w-4 h-4 rounded-full object-cover border border-stone-300 shrink-0 shadow-2xs"
-                  referrerPolicy="no-referrer"
-                />
+                  {/* Icon Image Thumbnail */}
+                  <img
+                    src={item.image}
+                    alt=""
+                    className="w-4 h-4 rounded-full object-cover border border-stone-300 shrink-0 shadow-2xs"
+                    referrerPolicy="no-referrer"
+                  />
 
-                {/* Rich Text */}
-                <div className="text-[11px] sm:text-xs text-stone-700 whitespace-nowrap">
-                  {item.content}
+                  {/* Rich Text */}
+                  <div className="text-[11px] sm:text-xs text-stone-700 whitespace-nowrap">
+                    {item.content}
+                  </div>
                 </div>
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
         </div>
+      )}
 
-        {/* Small circular floating button with lightning icon at the bottom-right of live feed / top-right of carousel */}
-        <button
-          onClick={handleFlashLightingClick}
-          className="absolute right-4 sm:right-6 md:right-8 -bottom-4 z-30 w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-[#173b28] hover:bg-[#205238] active:scale-90 text-amber-300 shadow-md hover:shadow-lg flex items-center justify-center border-2 border-white cursor-pointer transition-all hover:scale-110"
-          title="Flash Harvest · Fast Highland Essentials"
-          aria-label="Flash Harvest Essentials"
-        >
-          <Zap className="w-4 h-4 sm:w-4.5 sm:h-4.5 fill-amber-300 text-amber-300" />
-        </button>
-      </div>
-
-      {/* 2. Banner Carousel - Image thread feed with NO left/right glare */}
-      <div
-        className="relative w-full overflow-hidden pt-3 sm:pt-4"
-        onMouseEnter={() => setIsPaused(true)}
-        onMouseLeave={() => setIsPaused(false)}
-        onTouchStart={() => setIsPaused(true)}
-        onTouchEnd={() => setIsPaused(false)}
-        aria-label="Fresh Harvest Image Thread Feed"
-      >
-        {/* Continuous thread feed track - Glare overlays intentionally removed */}
+      {/* 2. Banner Carousel - Clean dynamic carousel driven by public.hero_banners */}
+      {feedItems.length > 0 ? (
         <div
-          className="animate-thread-feed gap-4 sm:gap-6 px-4"
-          style={{ animationPlayState: isPaused ? 'paused' : 'running' }}
+          className="relative w-full overflow-hidden pt-3 sm:pt-4"
+          onMouseEnter={() => setIsPaused(true)}
+          onMouseLeave={() => setIsPaused(false)}
+          onTouchStart={() => setIsPaused(true)}
+          onTouchEnd={() => setIsPaused(false)}
+          aria-label="Fresh Harvest Image Carousel"
         >
-          {feedItems.map((slide, idx) => (
-            <div
-              key={`${slide.id}-${idx}`}
-              className="w-[260px] sm:w-[350px] md:w-[400px] lg:w-[440px] shrink-0 rounded-xl sm:rounded-2xl overflow-hidden shadow-sm hover:shadow-md border border-stone-200/80 bg-stone-900 aspect-[16/7] transition-transform duration-300 hover:scale-[1.01]"
-            >
-              <img
-                src={slide.image}
-                alt={slide.alt}
-                className="w-full h-full object-cover select-none pointer-events-none"
-                loading={idx < 4 ? 'eager' : 'lazy'}
-                referrerPolicy="no-referrer"
-              />
-            </div>
-          ))}
+          {/* Continuous thread feed carousel track */}
+          <div
+            className="animate-thread-feed gap-4 sm:gap-6 px-4"
+            style={{ animationPlayState: isPaused ? 'paused' : 'running' }}
+          >
+            {feedItems.map((slide, idx) => {
+              const hasBadge = Boolean(slide.badgeText);
+
+              return (
+                <div
+                  key={`${slide.id}-${idx}`}
+                  className="group/card relative w-[280px] sm:w-[360px] md:w-[420px] lg:w-[460px] shrink-0 rounded-xl sm:rounded-2xl overflow-hidden shadow-sm hover:shadow-md border border-stone-200/80 bg-stone-900 aspect-[16/7] transition-all duration-300 hover:scale-[1.01] cursor-pointer"
+                  onClick={() => handleBannerClick(slide)}
+                  title={slide.title || slide.alt}
+                >
+                  {/* Background Banner Image from Row (image_url) */}
+                  <img
+                    src={slide.image}
+                    alt={slide.alt || slide.title || 'Hero Banner'}
+                    className="w-full h-full object-cover select-none pointer-events-none transition-transform duration-700 group-hover/card:scale-105"
+                    loading={idx < 4 ? 'eager' : 'lazy'}
+                    referrerPolicy="no-referrer"
+                  />
+
+                  {/* Badge from Row (badge_text) on top-right, compact & lowercase */}
+                  {hasBadge && (
+                    <div className="absolute top-2.5 right-2.5 sm:top-3 sm:right-3 z-10 pointer-events-none">
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[9px] sm:text-[9.5px] font-medium lowercase tracking-normal bg-white/95 text-[#173b28] shadow-2xs backdrop-blur-xs">
+                        {slide.badgeText}
+                      </span>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Stable Sentinel at bottom of carousel */}
+          <div ref={sentinelRef} className="h-0 w-full pointer-events-none" />
         </div>
-        {/* Stable Sentinel at bottom of carousel */}
-        <div ref={sentinelRef} className="h-0 w-full pointer-events-none" />
-      </div>
+      ) : (
+        /* Subtle loading placeholder while remote hero banners load */
+        <div className="relative w-full overflow-hidden pt-3 sm:pt-4 px-4">
+          <div className="w-[280px] sm:w-[360px] md:w-[420px] lg:w-[460px] mx-auto rounded-xl sm:rounded-2xl bg-stone-100 aspect-[16/7] border border-stone-200/60 animate-pulse" />
+          <div ref={sentinelRef} className="h-0 w-full pointer-events-none" />
+        </div>
+      )}
 
       {/* Invisible placeholder spacer when subcategories bar is fixed at top to prevent page content jumps */}
       {isSticky && (

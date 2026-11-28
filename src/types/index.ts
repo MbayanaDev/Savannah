@@ -164,6 +164,12 @@ export interface UserProfile {
   name: string;
   email: string;
   phone?: string;
+  gender?: string;
+  isArcanaMember?: boolean;
+  isMpesaSame?: boolean;
+  mpesaPhone?: string;
   avatarUrl?: string;
   provider: 'google' | 'guest';
+  kycVerified?: boolean;
+  verifiedAt?: string;
 }

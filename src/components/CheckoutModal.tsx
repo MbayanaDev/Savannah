@@ -23,7 +23,7 @@ export const CheckoutModal: React.FC = () => {
   } = useStore();
 
   const [name, setName] = useState('Kelvin Munene');
-  const [phone, setPhone] = useState('0722 890 123');
+  const [phone, setPhone] = useState('0722890123');
   const [email, setEmail] = useState('kelvin.munene@gmail.com');
   const [isChangingAddress, setIsChangingAddress] = useState(false);
   const [deliveryType, setDeliveryType] = useState<'express' | 'scheduled'>('express');
@@ -71,10 +71,8 @@ export const CheckoutModal: React.FC = () => {
   }, [activeSavedAddress]);
   const [paymentMethod, setPaymentMethod] = useState<'mpesa' | 'cash'>('mpesa');
 
-  // M-Pesa STK Push Simulation state
+  // M-Pesa submission state
   const [isProcessing, setIsProcessing] = useState(false);
-  const [stkPromptActive, setStkPromptActive] = useState(false);
-  const [stkCountdown, setStkCountdown] = useState(5);
 
   if (!isCheckoutOpen) return null;
 
@@ -88,22 +86,8 @@ export const CheckoutModal: React.FC = () => {
 
     if (paymentMethod === 'mpesa') {
       setIsProcessing(true);
-      setStkPromptActive(true);
-      setStkCountdown(4);
-
-      // Simulate STK push interaction
-      const interval = setInterval(() => {
-        setStkCountdown(prev => {
-          if (prev <= 1) {
-            clearInterval(interval);
-            return 0;
-          }
-          return prev - 1;
-        });
-      }, 1000);
 
       setTimeout(async () => {
-        clearInterval(interval);
         try {
           await createOrder({
             customerName: name,
@@ -115,14 +99,12 @@ export const CheckoutModal: React.FC = () => {
             paymentMethod: 'mpesa'
           });
           setIsProcessing(false);
-          setStkPromptActive(false);
           setIsCheckoutOpen(false);
         } catch (err) {
           console.error(err);
           setIsProcessing(false);
-          setStkPromptActive(false);
         }
-      }, 4500);
+      }, 1200);
 
     } else {
       // Direct Card or COD checkout
@@ -517,31 +499,20 @@ export const CheckoutModal: React.FC = () => {
                       {/* Phone Number Input */}
                       <input
                         type="tel"
+                        inputMode="numeric"
+                        pattern="[0-9]*"
+                        maxLength={10}
                         value={phone}
-                        onChange={(e) => setPhone(e.target.value)}
-                        placeholder="07XX XXX XXX"
+                        onChange={(e) => {
+                          let val = e.target.value.replace(/\D/g, '');
+                          if (val.startsWith('254')) val = '0' + val.slice(3);
+                          setPhone(val.slice(0, 10));
+                        }}
+                        placeholder="e.g. 0712345678 or 0112345678"
                         required
-                        className="w-full h-full bg-white border border-stone-200/90 hover:border-[#009A44]/60 focus:border-[#009A44] focus:ring-2 focus:ring-[#009A44]/20 rounded-xl pl-20 sm:pl-[86px] pr-3 text-xs sm:text-sm font-semibold text-stone-900 placeholder-stone-400 shadow-2xs transition-all outline-none"
+                        className="w-full h-full bg-white border border-stone-200/90 hover:border-[#009A44]/60 focus:border-[#009A44] focus:ring-2 focus:ring-[#009A44]/20 rounded-xl pl-20 sm:pl-[86px] pr-3 text-xs sm:text-sm font-semibold text-stone-900 placeholder-stone-400 shadow-2xs transition-all outline-none font-mono"
                       />
                     </div>
-
-                    {/* Send OTP button to initiate the push - slightly shorter */}
-                    <button
-                      type="button"
-                      onClick={handleSubmit}
-                      disabled={isProcessing}
-                      className="h-9 sm:h-9.5 px-3 bg-[#009A44] hover:bg-[#00823a] active:scale-95 text-white text-[11px] sm:text-xs font-bold rounded-lg shadow-xs transition-all cursor-pointer shrink-0 disabled:opacity-50 flex items-center gap-1.5 whitespace-nowrap self-center"
-                      title="Send OTP to initiate M-Pesa STK push"
-                    >
-                      {isProcessing ? (
-                        <>
-                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                          <span>Sending...</span>
-                        </>
-                      ) : (
-                        <span>Send OTP</span>
-                      )}
-                    </button>
                   </div>
 
                   <p className="text-[11px] text-stone-500 leading-tight">
@@ -550,37 +521,6 @@ export const CheckoutModal: React.FC = () => {
                 </div>
               </div>
           </div>
-
-          {/* Interactive M-Pesa STK Push Simulation Overlay */}
-          {stkPromptActive && (
-            <div className="p-4 rounded-2xl bg-[#009A44] text-white shadow-xl space-y-3 animate-in zoom-in-95">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <div className="w-3 h-3 rounded-full bg-white animate-ping" />
-                  <span className="text-xs font-bold uppercase tracking-wider">
-                    M-Pesa STK Push Initiated
-                  </span>
-                </div>
-                <span className="text-xs font-mono font-bold bg-white/20 px-2 py-0.5 rounded">
-                  {stkCountdown}s
-                </span>
-              </div>
-
-              <div className="bg-white/10 p-3 rounded-xl text-xs space-y-1">
-                <div className="font-semibold text-stone-100">
-                  Simulating STK Push to {phone}
-                </div>
-                <div className="text-stone-200 text-[11px]">
-                  &ldquo;Do you want to pay Savannah Fresh Grocers KES {totalPayable.toLocaleString()}? Enter M-Pesa PIN.&rdquo;
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2 text-[11px] text-stone-200">
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                <span>Awaiting Safaricom confirmation handshake...</span>
-              </div>
-            </div>
-          )}
 
           </div>
 

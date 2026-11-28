@@ -1,5 +1,6 @@
 import { Product, Category, CategoryInfo } from '../types';
 import arcanaDoorImg from '../assets/images/arcana_door.png';
+import mpesaLogoImg from '../assets/images/mpesa_logo.png';
 
 export const CATEGORIES_CONFIG: CategoryInfo[] = [
   {
@@ -114,7 +115,7 @@ export const INITIAL_PRODUCTS: Product[] = [
     unit: '800g medium bunch',
     stock: 24,
     lowStockThreshold: 5,
-    image: arcanaDoorImg,
+    image: mpesaLogoImg,
     harvestTime: 'Picked fresh ripe today',
     organicCertified: true,
     description: 'Ripe Cavendish Bananas medium bunch. Golden sweet, rich in potassium, naturally sun-ripened without artificial chemicals.',

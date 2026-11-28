@@ -1,6 +1,6 @@
 import { supabase, isSupabaseConfigured } from './supabase';
 import { Product, Category, CategoryInfo, SubcategoryItem, ProductVariantItem, VariantSpecification } from '../types';
-import { CategoryRow, SubcategoryRow, ProductRow, ProductVariantRow } from '../types/database';
+import { CategoryRow, SubcategoryRow, ProductRow, ProductVariantRow, HeroBannerRow, LiveFeedThreadRow, ArcanaInitiativeRow, ArcanaIntakePayload, ArcanaIntakeRecord, PartnerSocialProofRow } from '../types/database';
 import { CATEGORIES_CONFIG } from '../data/products';
 
 export interface RemoteCatalogResult {
@@ -850,3 +850,483 @@ export async function updateRemoteVariantPrice(productId: string, newPrice: numb
     return false;
   }
 }
+
+export interface RemoteHeroBannerItem {
+  id: string;
+  image: string;
+  imageDark?: string | null;
+  alt: string;
+  title: string;
+  linkUrl: string;
+  linkLabel?: string | null;
+  targetSection?: string | null;
+  badgeText?: string | null;
+  sortOrder: number;
+}
+
+/**
+ * Fetch active hero banners from Supabase public.hero_banners table
+ * with fallback to fn_get_hero_banners RPC
+ */
+export async function fetchRemoteHeroBanners(): Promise<RemoteHeroBannerItem[] | null> {
+  if (!isSupabaseConfigured || !supabase) {
+    return null;
+  }
+
+  try {
+    let rows: HeroBannerRow[] = [];
+
+    // 1. Try direct SELECT on public.hero_banners
+    const { data: rawBanners, error: selectErr } = await supabase
+      .from('hero_banners')
+      .select('*')
+      .is('deleted_at', null)
+      .eq('is_active', true)
+      .order('sort_order', { ascending: true });
+
+    if (!selectErr && rawBanners && rawBanners.length > 0) {
+      rows = rawBanners as unknown as HeroBannerRow[];
+    } else {
+      // 2. Fallback to RPC function if direct SELECT is restricted
+      try {
+        const { data: rpcBanners, error: rpcErr } = await supabase.rpc('fn_get_hero_banners' as any);
+        if (!rpcErr && rpcBanners && (rpcBanners as any[]).length > 0) {
+          rows = rpcBanners as unknown as HeroBannerRow[];
+        }
+      } catch (err) {
+        // RPC not defined yet
+      }
+    }
+
+    if (!rows || rows.length === 0) {
+      return null;
+    }
+
+    // Filter scheduled banners
+    const activeRows = rows.filter((r) => {
+      if (!r.is_active || r.deleted_at) return false;
+      if (r.start_at && new Date(r.start_at).getTime() > Date.now()) return false;
+      if (r.end_at && new Date(r.end_at).getTime() < Date.now()) return false;
+      return true;
+    });
+
+    return (activeRows.length > 0 ? activeRows : rows).map((r) => ({
+      id: r.id,
+      image: r.image_url,
+      imageDark: r.image_url_dark,
+      alt: r.alt_text,
+      title: r.title,
+      linkUrl: r.link_url || '#produce-catalog',
+      linkLabel: r.link_label || 'Shop Now',
+      targetSection: r.target_section || 'produce-catalog',
+      badgeText: r.badge_text || undefined,
+      sortOrder: r.sort_order ?? 0,
+    }));
+  } catch (e) {
+    console.warn('[Supabase] Failed to fetch hero banners from remote database:', e);
+    return null;
+  }
+}
+
+export interface RemoteLiveFeedThreadItem {
+  id: string;
+  threadType: string;
+  prefixText?: string | null;
+  highlightText: string;
+  suffixText?: string | null;
+  imageUrl: string;
+  actionType: string;
+  linkUrl?: string | null;
+  sortOrder: number;
+  isLivePulse: boolean;
+}
+
+/**
+ * Fetch active live feed ticker threads from Supabase public.live_feed_threads table
+ * with fallback to fn_get_live_feed_threads RPC
+ */
+export async function fetchRemoteLiveFeedThreads(): Promise<RemoteLiveFeedThreadItem[] | null> {
+  if (!isSupabaseConfigured || !supabase) {
+    return null;
+  }
+
+  try {
+    let rows: LiveFeedThreadRow[] = [];
+
+    // 1. Try direct SELECT on public.live_feed_threads
+    const { data: rawThreads, error: selectErr } = await supabase
+      .from('live_feed_threads')
+      .select('*')
+      .is('deleted_at', null)
+      .eq('is_active', true)
+      .order('sort_order', { ascending: true });
+
+    if (!selectErr && rawThreads && rawThreads.length > 0) {
+      rows = rawThreads as unknown as LiveFeedThreadRow[];
+    } else {
+      // 2. Fallback to RPC function if direct SELECT is restricted
+      try {
+        const { data: rpcThreads, error: rpcErr } = await supabase.rpc('fn_get_live_feed_threads' as any);
+        if (!rpcErr && rpcThreads && (rpcThreads as any[]).length > 0) {
+          rows = rpcThreads as unknown as LiveFeedThreadRow[];
+        }
+      } catch (err) {
+        // RPC not defined yet
+      }
+    }
+
+    if (!rows || rows.length === 0) {
+      return null;
+    }
+
+    // Filter scheduled threads
+    const activeRows = rows.filter((r) => {
+      if (!r.is_active || r.deleted_at) return false;
+      if (r.start_at && new Date(r.start_at).getTime() > Date.now()) return false;
+      if (r.end_at && new Date(r.end_at).getTime() < Date.now()) return false;
+      return true;
+    });
+
+    return (activeRows.length > 0 ? activeRows : rows).map((r) => ({
+      id: r.id,
+      threadType: r.thread_type || 'farm_update',
+      prefixText: r.prefix_text,
+      highlightText: r.highlight_text,
+      suffixText: r.suffix_text,
+      imageUrl: r.image_url,
+      actionType: r.action_type || 'scroll_to_section',
+      linkUrl: r.link_url || '#produce-catalog',
+      sortOrder: r.sort_order ?? 0,
+      isLivePulse: r.is_live_pulse ?? true,
+    }));
+  } catch (e) {
+    console.warn('[Supabase] Failed to fetch live feed threads from remote database:', e);
+    return null;
+  }
+}
+
+/**
+ * Fetch active arcana initiatives from Supabase public.arcana_initiatives table
+ * with fallback to fn_get_arcana_initiatives RPC
+ */
+export async function fetchRemoteArcanaInitiatives(
+  type?: 'traceability' | 'farmers' | 'green'
+): Promise<ArcanaInitiativeRow[] | null> {
+  if (!isSupabaseConfigured || !supabase) {
+    return null;
+  }
+
+  try {
+    let query = supabase
+      .from('arcana_initiatives')
+      .select('*')
+      .is('deleted_at', null)
+      .eq('is_active', true)
+      .order('sort_order', { ascending: true });
+
+    if (type) {
+      query = query.eq('initiative_type', type);
+    }
+
+    const { data: rawData, error: selectErr } = await query;
+
+    if (!selectErr && rawData && rawData.length > 0) {
+      return rawData as unknown as ArcanaInitiativeRow[];
+    }
+
+    // Fallback to RPC function if direct SELECT is restricted
+    try {
+      const { data: rpcData, error: rpcErr } = await (supabase as any).rpc(
+        'fn_get_arcana_initiatives',
+        { p_type: type || null }
+      );
+      if (!rpcErr && rpcData && (rpcData as any[]).length > 0) {
+        return rpcData as unknown as ArcanaInitiativeRow[];
+      }
+    } catch {
+      // RPC not defined yet
+    }
+
+    return null;
+  } catch (e) {
+    console.warn('[Supabase] Failed to fetch arcana initiatives from remote database:', e);
+    return null;
+  }
+}
+
+/**
+ * Fetch delivery zone names from public.delivery_zones table (column: name).
+ */
+export async function fetchDeliveryZones(): Promise<string[]> {
+  if (!isSupabaseConfigured || !supabase) {
+    return [];
+  }
+
+  try {
+    // 1. Direct SELECT on delivery_zones reading 'name' column
+    const { data, error } = await supabase
+      .from('delivery_zones')
+      .select('name')
+      .is('deleted_at', null)
+      .eq('is_active', true)
+      .order('sort_order', { ascending: true });
+
+    if (!error && data && data.length > 0) {
+      const names = data
+        .map((row: any) => (typeof row.name === 'string' ? row.name.trim() : ''))
+        .filter((n: string) => n.length > 0 && n.toLowerCase() !== 'other nairobi area');
+      if (names.length > 0) {
+        return names;
+      }
+    }
+
+    // 2. Select name without optional filter columns if minimal schema
+    const { data: rawData, error: rawErr } = await supabase
+      .from('delivery_zones')
+      .select('name');
+
+    if (!rawErr && rawData && rawData.length > 0) {
+      const names = rawData
+        .map((row: any) => (typeof row.name === 'string' ? row.name.trim() : ''))
+        .filter((n: string) => n.length > 0 && n.toLowerCase() !== 'other nairobi area');
+      if (names.length > 0) {
+        return names;
+      }
+    }
+
+    // 3. Fallback to RPC function if defined
+    try {
+      const { data: rpcData, error: rpcErr } = await (supabase as any).rpc('fn_get_delivery_zones');
+      if (!rpcErr && rpcData && Array.isArray(rpcData) && rpcData.length > 0) {
+        const names = rpcData
+          .map((row: any) => (typeof row === 'string' ? row : row.name || ''))
+          .filter((n: string) => n.trim().length > 0 && n.toLowerCase() !== 'other nairobi area');
+        if (names.length > 0) {
+          return names;
+        }
+      }
+    } catch {
+      // RPC not defined
+    }
+
+    return [];
+  } catch (err) {
+    console.warn('[Supabase] Failed to fetch delivery zones:', err);
+    return [];
+  }
+}
+
+/**
+ * Fetch dynamic option items from public.ui_user_options table by row ID.
+ * Returns the ui_text values sorted by the 'order' key.
+ */
+export async function fetchUiUserOptions(id: number): Promise<string[]> {
+  if (!isSupabaseConfigured || !supabase) {
+    return [];
+  }
+
+  try {
+    const { data, error } = await (supabase as any)
+      .from('ui_user_options')
+      .select('options')
+      .eq('id', id)
+      .maybeSingle();
+
+    if (!error && data && (data as any).options) {
+      const rawOptions = (data as any).options;
+      let optionList: any[] = [];
+
+      if (Array.isArray(rawOptions)) {
+        optionList = rawOptions;
+      } else if (typeof rawOptions === 'string') {
+        try {
+          optionList = JSON.parse(rawOptions);
+        } catch {
+          optionList = [];
+        }
+      }
+
+      const parsedItems = optionList
+        .map(opt => {
+          if (typeof opt === 'string') {
+            try {
+              return JSON.parse(opt);
+            } catch {
+              return { ui_text: opt, order: 0 };
+            }
+          }
+          return opt;
+        })
+        .filter(opt => opt && typeof opt.ui_text === 'string' && opt.ui_text.trim().length > 0);
+
+      if (parsedItems.length > 0) {
+        parsedItems.sort((a, b) => (Number(a.order) || 0) - (Number(b.order) || 0));
+        return parsedItems.map(item => item.ui_text.trim());
+      }
+    }
+
+    return [];
+  } catch (err) {
+    console.warn(`[Supabase] Failed to fetch ui_user_options for id ${id}:`, err);
+    return [];
+  }
+}
+
+/**
+ * Fetch county names from public.counties table (column: name).
+ */
+export async function fetchCounties(): Promise<string[]> {
+  if (!isSupabaseConfigured || !supabase) {
+    return [];
+  }
+
+  try {
+    // 1. Direct SELECT on counties reading 'name' column with standard active filters
+    const { data, error } = await (supabase as any)
+      .from('counties')
+      .select('name')
+      .is('deleted_at', null)
+      .eq('is_active', true)
+      .order('sort_order', { ascending: true });
+
+    if (!error && data && data.length > 0) {
+      const names = data
+        .map((row: any) => (typeof row.name === 'string' ? row.name.trim() : ''))
+        .filter((n: string) => n.length > 0);
+      if (names.length > 0) {
+        return names;
+      }
+    }
+
+    // 2. Fallback SELECT on counties.name sorted alphabetically (supports minimal schemas)
+    const { data: rawData, error: rawErr } = await (supabase as any)
+      .from('counties')
+      .select('name')
+      .order('name', { ascending: true });
+
+    if (!rawErr && rawData && rawData.length > 0) {
+      const names = rawData
+        .map((row: any) => (typeof row.name === 'string' ? row.name.trim() : ''))
+        .filter((n: string) => n.length > 0);
+      if (names.length > 0) {
+        return names;
+      }
+    }
+
+    // 3. Fallback to RPC function if defined
+    try {
+      const { data: rpcData, error: rpcErr } = await (supabase as any).rpc('fn_get_counties');
+      if (!rpcErr && rpcData && Array.isArray(rpcData) && rpcData.length > 0) {
+        const names = rpcData
+          .map((row: any) => (typeof row === 'string' ? row : row.name || ''))
+          .filter((n: string) => n.trim().length > 0);
+        if (names.length > 0) {
+          return names;
+        }
+      }
+    } catch {
+      // RPC not defined
+    }
+
+    return [];
+  } catch (err) {
+    console.warn('[Supabase] Failed to fetch counties:', err);
+    return [];
+  }
+}
+
+export interface SubmitArcanaIntakeResult {
+  success: boolean;
+  data?: ArcanaIntakeRecord | null;
+  error?: string;
+}
+
+/**
+ * Submit founding cohort / Arcana intake application via RPC:
+ * public.fn_submit_arcana_intake(p_payload JSONB)
+ */
+export async function submitArcanaIntake(
+  payload: ArcanaIntakePayload
+): Promise<SubmitArcanaIntakeResult> {
+  if (!isSupabaseConfigured || !supabase) {
+    return {
+      success: false,
+      error: 'Supabase is not configured. Unable to submit intake.'
+    };
+  }
+
+  try {
+    // fn_submit_arcana_intake requires an authenticated session (auth.uid() IS NOT NULL).
+    // If no active session exists, establish an anonymous Supabase Auth session when enabled.
+    const { data: sessionData } = await supabase.auth.getSession();
+    if (!sessionData?.session) {
+      try {
+        await supabase.auth.signInAnonymously();
+      } catch {
+        // Proceed to RPC call so server-side auth error is surfaced cleanly if anonymous auth is disabled
+      }
+    }
+
+    const { data, error } = await (supabase as any).rpc('fn_submit_arcana_intake', {
+      p_payload: payload
+    });
+
+    if (error) {
+      console.warn('[Supabase] fn_submit_arcana_intake error:', error);
+      return {
+        success: false,
+        error: error.message || 'Failed to submit application.'
+      };
+    }
+
+    return {
+      success: true,
+      data: data as ArcanaIntakeRecord
+    };
+  } catch (err: any) {
+    console.error('[Supabase] submitArcanaIntake exception:', err);
+    return {
+      success: false,
+      error: err?.message || 'Unexpected error submitting application.'
+    };
+  }
+}
+
+/**
+ * Fetch active partner social proof logos from public.partners_social_proof
+ * ordered by sort_order ASC, created_at DESC, id ASC.
+ */
+export async function fetchPartnersSocialProof(): Promise<PartnerSocialProofRow[] | null> {
+  if (!isSupabaseConfigured || !supabase) {
+    return null;
+  }
+
+  try {
+    const { data, error } = await (supabase as any)
+      .from('partners_social_proof')
+      .select('id, name, logo_url, alt_text, link_url, sort_order, is_active, created_at, updated_at, deleted_at')
+      .is('deleted_at', null)
+      .eq('is_active', true)
+      .order('sort_order', { ascending: true })
+      .order('created_at', { ascending: false })
+      .order('id', { ascending: true });
+
+    if (!error && Array.isArray(data) && data.length > 0) {
+      return data as PartnerSocialProofRow[];
+    }
+
+    if (error) {
+      console.warn('[Supabase] Failed to fetch partners_social_proof:', error.message);
+    }
+
+    return null;
+  } catch (err) {
+    console.warn('[Supabase] Exception fetching partners_social_proof:', err);
+    return null;
+  }
+}
+
+
+
+
+
