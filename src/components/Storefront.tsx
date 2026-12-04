@@ -5,7 +5,7 @@ import { ProductCard } from './ProductCard';
 import { HeroBanner } from './HeroBanner';
 import { Category } from '../types';
 import { SEED_ORDERS } from '../data/seedOrders';
-import savannahLogo from '../assets/images/savannah_logo.png';
+import savannahLogo from '../assets/images/savannah_logo.webp';
 
 export const Storefront: React.FC = () => {
   const {

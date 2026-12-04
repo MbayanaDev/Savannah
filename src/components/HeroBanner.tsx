@@ -11,32 +11,32 @@ interface CarouselImage {
 const CAROUSEL_IMAGES: CarouselImage[] = [
   {
     id: 'harvest-basket',
-    image: '/src/assets/images/hero_fresh_produce_basket_1792228072880.jpg',
+    image: '/src/assets/images/hero_fresh_produce_basket_1792228072880.webp',
     alt: 'Highland organic fresh produce basket with greens, avocados and sourdough'
   },
   {
     id: 'hass-avocado',
-    image: '/src/assets/images/product_hass_avocado_1792228088344.jpg',
+    image: '/src/assets/images/product_hass_avocado_1792228088344.webp',
     alt: "Tree-ripened Murang'a creamy Hass avocados"
   },
   {
     id: 'spinach-kale',
-    image: '/src/assets/images/product_spinach_kale_1792228088029.jpg',
+    image: '/src/assets/images/product_spinach_kale_1792228088029.webp',
     alt: 'Misty highland fresh organic spinach and crisp curly sukuma kale'
   },
   {
     id: 'passion-fruit',
-    image: '/src/assets/images/product_passion_fruit_1792228088974.jpg',
+    image: '/src/assets/images/product_passion_fruit_1792228088974.webp',
     alt: 'Sweet golden Kenyan passion fruits'
   },
   {
     id: 'highland-aromatics',
-    image: '/src/assets/images/category_aromatics_1792245411534.jpg',
+    image: '/src/assets/images/category_aromatics_1792245411534.webp',
     alt: 'Vibrant highland dhania coriander, garlic, ginger and chilies'
   },
   {
     id: 'artisan-sourdough',
-    image: '/src/assets/images/product_sourdough_loaf_1792228088760.jpg',
+    image: '/src/assets/images/product_sourdough_loaf_1792228088760.webp',
     alt: 'Crispy stone-ground artisan sourdough loaf'
   }
 ];
@@ -177,7 +177,7 @@ export const HeroBanner: React.FC = () => {
   const tickerItems = [
     {
       id: 'dispatch',
-      image: '/src/assets/images/hero_fresh_produce_basket_1792228072880.jpg',
+      image: '/src/assets/images/hero_fresh_produce_basket_1792228072880.webp',
       content: (
         <>
           <span>Dispatching now to </span>
@@ -188,7 +188,7 @@ export const HeroBanner: React.FC = () => {
     },
     {
       id: 'spinach',
-      image: '/src/assets/images/product_spinach_kale_1792228088029.jpg',
+      image: '/src/assets/images/product_spinach_kale_1792228088029.webp',
       content: (
         <>
           <span>Limuru Highland Farm: </span>
@@ -199,7 +199,7 @@ export const HeroBanner: React.FC = () => {
     },
     {
       id: 'avocado',
-      image: '/src/assets/images/product_hass_avocado_1792228088344.jpg',
+      image: '/src/assets/images/product_hass_avocado_1792228088344.webp',
       content: (
         <>
           <span>Murang&apos;a Organic: </span>
@@ -210,7 +210,7 @@ export const HeroBanner: React.FC = () => {
     },
     {
       id: 'sourdough',
-      image: '/src/assets/images/product_sourdough_loaf_1792228088760.jpg',
+      image: '/src/assets/images/product_sourdough_loaf_1792228088760.webp',
       content: (
         <>
           <span>Hearth Bakery Tigoni: </span>
@@ -221,7 +221,7 @@ export const HeroBanner: React.FC = () => {
     },
     {
       id: 'passion-fruit',
-      image: '/src/assets/images/product_passion_fruit_1792228088974.jpg',
+      image: '/src/assets/images/product_passion_fruit_1792228088974.webp',
       content: (
         <>
           <span>Embu Orchards: </span>
@@ -232,7 +232,7 @@ export const HeroBanner: React.FC = () => {
     },
     {
       id: 'cutoff',
-      image: '/src/assets/images/hero_fresh_produce_basket_1792228072880.jpg',
+      image: '/src/assets/images/hero_fresh_produce_basket_1792228072880.webp',
       content: (
         <>
           <span>Order before </span>

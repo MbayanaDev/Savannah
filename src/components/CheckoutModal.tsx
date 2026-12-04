@@ -1,8 +1,8 @@
 import React, { useState, useEffect, use } from 'react';
 import { ArrowLeft, ArrowRight, Check, Loader2, MapPin, ChevronDown, Bike, Zap, Clock } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
-import { NAIROBI_NEIGHBORHOODS } from '../data/neighborhoods';
 import { supabase } from '../lib/supabase';
+import type { CartItem } from '../types';
 
 function normalizeKenyanPhone(input: string): string | null {
   const digits = input.replace(/\D/g, '');
@@ -22,6 +22,58 @@ function normalizeKenyanPhone(input: string): string | null {
   return null;
 }
 
+type CheckoutPaymentState =
+  | 'idle'
+  | 'pending'
+  | 'failed'
+  | 'unknown'
+  | 'paid';
+
+interface CheckoutDraft {
+  userId: string;
+  checkoutRequestId: string;
+  orderId: string | null;
+  paymentAttemptKey: string | null;
+  paymentState: CheckoutPaymentState;
+  cartSnapshot: CartItem[];
+}
+
+const checkoutDraftStorageKey = (userId: string) =>
+  `savannah_checkout_draft:${userId}`;
+
+const saveCheckoutDraft = (draft: CheckoutDraft) => {
+  localStorage.setItem(
+    checkoutDraftStorageKey(draft.userId),
+    JSON.stringify(draft)
+  );
+};
+
+const loadCheckoutDraft = (userId: string): CheckoutDraft | null => {
+  try {
+    const raw = localStorage.getItem(checkoutDraftStorageKey(userId));
+
+    if (!raw) return null;
+
+    const parsed = JSON.parse(raw) as CheckoutDraft;
+
+    if (
+      parsed.userId !== userId ||
+      typeof parsed.checkoutRequestId !== 'string' ||
+      !Array.isArray(parsed.cartSnapshot) ||
+      !['idle', 'pending', 'failed', 'unknown', 'paid'].includes(
+        parsed.paymentState
+      )
+    ) {
+      return null;
+    }
+
+    return parsed;
+  } catch (error) {
+    console.warn('[Checkout] Could not restore checkout draft:', error);
+    return null;
+  }
+};
+
 export const CheckoutModal: React.FC = () => {
   const {
     currentUser,
@@ -36,8 +88,8 @@ export const CheckoutModal: React.FC = () => {
     selectAddress,
     activeSavedAddress,
     createOrder,
+    refreshOrderPayment,
     initiateKcbPayment,
-    clearCart,
     setViewMode,
     showToast
   } = useStore();
@@ -77,9 +129,17 @@ export const CheckoutModal: React.FC = () => {
   const [dropoffNote, setDropoffNote] = useState(
     activeSavedAddress?.instructions || 'Ring buzzer 3B. Leave at door if no answer.'
   );
-  const baseDeliveryFee = deliveryType === 'express' ? 350 : 200;
-  const effectiveDeliveryFee = cart.length === 0 ? 0 : cartSubtotal >= 3500 ? 0 : baseDeliveryFee;
 
+  const baseDeliveryFee =
+    deliveryType === 'express'
+      ? selectedNeighborhood.expressFee ?? 0
+      : selectedNeighborhood.deliveryFee;
+
+  const effectiveDeliveryFee =
+    cart.length === 0 ||
+    cartSubtotal >= selectedNeighborhood.freeThreshold
+      ? 0
+      : baseDeliveryFee;
 
   useEffect(() => {
     if (activeSavedAddress) {
@@ -93,11 +153,128 @@ export const CheckoutModal: React.FC = () => {
 
   const [isProcessing, setIsProcessing] = useState(false);
 
-  const [createdOrderId, setCreatedOrderId] = useState<string | null>(null);
-  const [paymentState, setPaymentState] = useState<
-    'idle' | 'pending' | 'failed' | 'unknown'
-  >('idle');
-  const [paymentAttemptKey, setPaymentAttemptKey] = useState<string | null>(null);
+  const [checkoutDraft, setCheckoutDraft] = useState<CheckoutDraft | null>(null);
+  const [isDraftReady, setIsDraftReady] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const restoreDraft = async () => {
+      setIsDraftReady(false);
+      setCheckoutDraft(null);
+
+      if (!currentUser?.id) {
+        setIsDraftReady(true);
+        return;
+      }
+
+      const restoredDraft = loadCheckoutDraft(currentUser.id);
+
+      if (!restoredDraft) {
+        if (!cancelled) {
+          setIsDraftReady(true);
+        }
+        return;
+      }
+
+      if (!cancelled) {
+        setCheckoutDraft(restoredDraft);
+      }
+
+      console.info('[Checkout] Restored checkout draft:', {
+        orderId: restoredDraft.orderId,
+        paymentState: restoredDraft.paymentState,
+      });
+
+      // Only reconcile attempts whose outcome may be uncertain.
+      if (
+        restoredDraft.orderId &&
+        (
+          restoredDraft.paymentState === 'pending' ||
+          restoredDraft.paymentState === 'unknown'
+        )
+      ) {
+        try {
+          const databaseStatus = await refreshOrderPayment(
+            restoredDraft.orderId
+          );
+
+          if (cancelled) return;
+
+          let reconciledState: CheckoutPaymentState;
+
+          switch (databaseStatus) {
+            case 'paid':
+              reconciledState = 'paid';
+              break;
+
+            case 'pending':
+              reconciledState = 'pending';
+              break;
+
+            case 'failed':
+              reconciledState = 'failed';
+              break;
+
+            case 'unknown':
+            case 'not_started':
+            default:
+              reconciledState = 'unknown';
+              break;
+          }
+
+          const reconciledDraft: CheckoutDraft = {
+            ...restoredDraft,
+            paymentState: reconciledState,
+          };
+
+          saveCheckoutDraft(reconciledDraft);
+          setCheckoutDraft(reconciledDraft);
+
+          console.info('[Checkout] Payment draft reconciled:', {
+            orderId: restoredDraft.orderId,
+            databaseStatus,
+            paymentState: reconciledState,
+          });
+        } catch (error) {
+          console.error(
+            '[Checkout] Payment reconciliation failed:',
+            error
+          );
+
+          // Preserve uncertainty. Never turn a failed query into
+          // permission to initiate another payment.
+          const uncertainDraft: CheckoutDraft = {
+            ...restoredDraft,
+            paymentState: 'unknown',
+          };
+
+          if (!cancelled) {
+            setCheckoutDraft(uncertainDraft);
+
+            try {
+              saveCheckoutDraft(uncertainDraft);
+            } catch (storageError) {
+              console.error(
+                '[Checkout] Could not persist uncertain draft:',
+                storageError
+              );
+            }
+          }
+        }
+      }
+
+      if (!cancelled) {
+        setIsDraftReady(true);
+      }
+    };
+
+    void restoreDraft();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [currentUser?.id, refreshOrderPayment]);
 
   useEffect(() => {
     let cancelled = false;
@@ -147,9 +324,20 @@ export const CheckoutModal: React.FC = () => {
       return;
     }
 
-    if (paymentState === 'unknown' || paymentState === 'pending') {
+    if (!isDraftReady) {
+      showToast('Checkout is still being restored. Please wait.', 'warning');
+      return;
+    }
+
+    if (
+      checkoutDraft?.paymentState === 'unknown' ||
+      checkoutDraft?.paymentState === 'pending' ||
+      checkoutDraft?.paymentState === 'paid'
+    ) {
       showToast(
-        'This payment attempt cannot safely be retried yet.',
+        checkoutDraft.paymentState === 'paid'
+          ? 'This order is already paid.'
+          : 'This payment attempt cannot safely be retried yet.',
         'warning'
       );
       return;
@@ -167,9 +355,36 @@ export const CheckoutModal: React.FC = () => {
 
     setIsProcessing(true);
 
+    let paymentInvocationStarted = false;
+
     try {
-      // Create the order only once. Payment retries reuse this order.
-      let orderId = createdOrderId;
+      // Restore or create a durable checkout draft.
+      let draft = checkoutDraft;
+
+      if (!draft) {
+        if (!currentUser?.id) {
+          throw new Error('Please sign in before placing an order.');
+        }
+
+        draft = {
+          userId: currentUser.id,
+          checkoutRequestId: crypto.randomUUID(),
+          orderId: null,
+          paymentAttemptKey: null,
+          paymentState: 'idle',
+          cartSnapshot: cart.map(item => ({
+            product: { ...item.product },
+            quantity: item.quantity,
+          })),
+        };
+
+        // Persist the UUID BEFORE the order RPC.
+        saveCheckoutDraft(draft);
+        setCheckoutDraft(draft);
+      }
+
+      // Reuse the same checkout UUID if the previous RPC response was lost.
+      let orderId = draft.orderId;
 
       if (!orderId) {
         const order = await createOrder({
@@ -179,19 +394,48 @@ export const CheckoutModal: React.FC = () => {
           deliverySlot,
           deliveryMethod: deliveryType,
           dropoffNote: dropoffNote.trim(),
+          checkoutRequestId: draft.checkoutRequestId,
         });
 
         orderId = order.id;
-        setCreatedOrderId(order.id);
+
+        draft = {
+          ...draft,
+          orderId,
+        };
+
+        saveCheckoutDraft(draft);
+        setCheckoutDraft(draft);
       }
 
-      // A new key is needed only after an explicit payment rejection.
+      // A new idempotency key is allowed only after an explicit rejection.
       const idempotencyKey =
-        paymentState === 'failed'
+        draft.paymentState === 'failed'
           ? crypto.randomUUID()
-          : paymentAttemptKey ?? crypto.randomUUID();
+          : draft.paymentAttemptKey ?? crypto.randomUUID();
 
-      setPaymentAttemptKey(idempotencyKey);
+      // Persist the key BEFORE invoking the payment function.
+      const keyedDraft: CheckoutDraft = {
+        ...draft,
+        paymentAttemptKey: idempotencyKey,
+      };
+
+      saveCheckoutDraft(keyedDraft);
+      setCheckoutDraft(keyedDraft);
+
+      // Mark the attempt unknown BEFORE invoking KCB.
+      // If the browser closes or the request is interrupted, another
+      // STK request cannot be triggered by simply reopening checkout.
+      const inFlightDraft: CheckoutDraft = {
+        ...keyedDraft,
+        paymentState: 'unknown',
+      };
+
+      saveCheckoutDraft(inFlightDraft);
+      setCheckoutDraft(inFlightDraft);
+
+      // From this point onward, an exception must be treated as uncertain.
+      paymentInvocationStarted = true;
 
       const result = await initiateKcbPayment(
         orderId,
@@ -200,8 +444,14 @@ export const CheckoutModal: React.FC = () => {
       );
 
       if (result.status === 'pending') {
-        setPaymentState('pending');
-        clearCart();
+        const updatedDraft = {
+          ...inFlightDraft,
+          paymentState: 'pending' as const,
+        };
+
+        saveCheckoutDraft(updatedDraft);
+        setCheckoutDraft(updatedDraft);
+
         setIsCheckoutOpen(false);
         setViewMode('orders');
 
@@ -213,7 +463,13 @@ export const CheckoutModal: React.FC = () => {
       }
 
       if (result.status === 'failed') {
-        setPaymentState('failed');
+        const updatedDraft = {
+          ...inFlightDraft,
+          paymentState: 'failed' as const,
+        };
+
+        saveCheckoutDraft(updatedDraft);
+        setCheckoutDraft(updatedDraft);
 
         showToast(
           result.error || 'KCB rejected the payment request. You can retry.',
@@ -223,8 +479,14 @@ export const CheckoutModal: React.FC = () => {
       }
 
       // Includes unknown, initiating, and any unexpected status.
-      setPaymentState('unknown');
-      clearCart();
+      const updatedDraft = {
+        ...inFlightDraft,
+        paymentState: 'unknown' as const,
+      };
+
+      saveCheckoutDraft(updatedDraft);
+      setCheckoutDraft(updatedDraft);
+
       setIsCheckoutOpen(false);
       setViewMode('orders');
 
@@ -235,12 +497,24 @@ export const CheckoutModal: React.FC = () => {
     } catch (err) {
       console.error('[Checkout] Checkout failed:', err);
 
-      showToast(
-        err instanceof Error
-          ? err.message
-          : 'Checkout could not be completed.',
-        'warning'
-      );
+      if (paymentInvocationStarted) {
+        // The in-flight draft was already persisted as unknown.
+        // Do not make it retryable after an exception.
+        setIsCheckoutOpen(false);
+        setViewMode('orders');
+
+        showToast(
+          'We could not confirm the payment request outcome. Your order is preserved; check its status before taking further action.',
+          'warning'
+        );
+      } else {
+        showToast(
+          err instanceof Error
+            ? err.message
+            : 'Checkout could not be completed.',
+          'warning'
+        );
+      }
     } finally {
       setIsProcessing(false);
     }
@@ -436,8 +710,12 @@ export const CheckoutModal: React.FC = () => {
                           value="express"
                           checked={deliveryType === 'express'}
                           onChange={() => {
+                            if (!selectedNeighborhood.expressAvailable) return;
+
                             setDeliveryType('express');
-                            setDeliverySlot(`${selectedDeliveryDate === 'today' ? 'Today' : 'Tomorrow'}, 45 mins (Express)`);
+                            setDeliverySlot(
+                              `${selectedDeliveryDate === 'today' ? 'Today' : 'Tomorrow'}, 45 mins (Express)`
+                            );
                             setIsDeliveryDateOpen(true);
                           }}
                           className="w-4 h-4 mt-0.5 text-[#173b28] focus:ring-[#173b28] accent-[#173b28] cursor-pointer shrink-0"
@@ -445,12 +723,21 @@ export const CheckoutModal: React.FC = () => {
                         <div className="flex flex-col leading-tight">
                           <div className="flex items-center gap-1.5">
                             <Zap className={`w-3.5 h-3.5 ${deliveryType === 'express' ? 'text-amber-500 fill-amber-500' : 'text-stone-400'}`} />
-                            <span className={`text-xs font-semibold ${deliveryType === 'express' ? 'text-stone-900' : 'text-stone-700'}`}>
+                            <span className={`text-xs font-semibold ${
+                              deliveryType === 'express' && selectedNeighborhood.expressAvailable
+                                ? 'text-stone-900'
+                                : 'text-stone-500'
+                            }`}>
                               Express
+                              {!selectedNeighborhood.expressAvailable && ' (Unavailable)'}
                             </span>
                           </div>
                           <span className="text-[11px] font-mono text-stone-500 font-medium pl-5">
-                            KES 350
+                            {selectedNeighborhood.expressFee === undefined
+                              ? 'Unavailable'
+                              : effectiveDeliveryFee === 0 && deliveryType === 'express'
+                                ? 'Free'
+                                : `KES ${selectedNeighborhood.expressFee.toLocaleString()}`}
                           </span>
                         </div>
                       </label>
@@ -476,7 +763,9 @@ export const CheckoutModal: React.FC = () => {
                             </span>
                           </div>
                           <span className="text-[11px] font-mono text-stone-500 font-medium pl-5">
-                            KES 200
+                            {cartSubtotal >= selectedNeighborhood.freeThreshold
+                              ? 'Free'
+                              : `KES ${selectedNeighborhood.deliveryFee.toLocaleString()}`}
                           </span>
                         </div>
                       </label>
@@ -648,8 +937,10 @@ export const CheckoutModal: React.FC = () => {
               type="submit"
               disabled={
                 isProcessing ||
-                paymentState === 'unknown' ||
-                paymentState === 'pending'
+                !isDraftReady ||
+                checkoutDraft?.paymentState === 'unknown' ||
+                checkoutDraft?.paymentState === 'pending' ||
+                checkoutDraft?.paymentState === 'paid'
               }
               className="relative z-40 w-full min-h-[46px] sm:min-h-[48px] px-4 py-2.5 rounded-xl bg-[#173b28] hover:bg-[#122e20] active:scale-98 text-white font-semibold text-sm sm:text-base flex items-center justify-center gap-2 shadow-xl hover:shadow-2xl transition-all cursor-pointer disabled:opacity-50"
             >
@@ -657,10 +948,12 @@ export const CheckoutModal: React.FC = () => {
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" />
                   <span>
-                    {createdOrderId ? 'Requesting payment...' : 'Creating order...'}
+                    {checkoutDraft?.orderId
+                      ? 'Requesting payment...'
+                      : 'Creating order...'}
                   </span>
                 </>
-              ) : paymentState === 'failed' ? (
+              ) : checkoutDraft?.paymentState === 'failed' ? (
                 <>
                   <span>Retry payment</span>
                   <ArrowRight className="w-4 h-4" />

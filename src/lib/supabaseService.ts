@@ -146,7 +146,7 @@ export async function fetchRemoteSubcategories(): Promise<SubcategoryItem[] | nu
       subcategoryId: s.id,
       slug: s.slug,
       description: s.description || undefined,
-      image: s.image_url || '/src/assets/images/hero_fresh_produce_basket_1792228072880.jpg'
+      image: s.image_url || '/src/assets/images/hero_fresh_produce_basket_1792228072880.webp'
     }));
 
     return subcategories;
@@ -218,7 +218,7 @@ export function getProduceImageFallback(name: string, sku?: string | null): stri
   if (text.includes('honey')) {
     return 'https://images.unsplash.com/photo-1587049352846-4a222e784d38?auto=format&fit=crop&w=800&q=80';
   }
-  return '/src/assets/images/hero_fresh_produce_basket_1792228072880.jpg';
+  return '/src/assets/images/hero_fresh_produce_basket_1792228072880.webp';
 }
 
 /**

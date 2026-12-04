@@ -94,15 +94,38 @@ export interface Product {
   variants?: ProductVariantItem[];
 }
 
+export type DeliveryZoneGroup =
+  | 'West'
+  | 'Central'
+  | 'North'
+  | 'South'
+  | 'Karen & Suburbs';
+
+export interface DeliveryZone {
+  zone_id: string;
+  name: string;
+  zone: string;
+  popular_estates: string;
+  min_delivery_minutes: number;
+  max_delivery_minutes: number;
+  delivery_fee_minor: number;
+  free_threshold_minor: number;
+  express_fee: number;
+  express_available: boolean;
+  is_active: boolean;
+}
+
+// Temporary UI-facing shape. Values are mapped from Supabase.
 export interface NairobiNeighborhood {
   id: string;
   name: string;
-  zone: 'West' | 'Central' | 'North' | 'South' | 'Karen & Suburbs';
-  deliveryFee: number; // in KES
-  freeThreshold: number; // in KES
+  zone: DeliveryZoneGroup;
+  deliveryFee: number; // KES
+  freeThreshold: number; // KES
   minMins: number;
   maxMins: number;
   expressAvailable: boolean;
+  expressFee?: number; // KES
   popularEstate: string;
 }
 
@@ -190,13 +213,4 @@ export interface UserProfile {
   phone?: string;
   avatarUrl?: string;
   provider: 'google' | 'guest';
-}
-
-export interface DeliveryZone {
-  zone_id: string;
-  name: string;
-  delivery_fee_minor: number;
-  free_threshold_minor: number;
-  express_available: boolean;
-  is_active: boolean;
 }

@@ -24,7 +24,7 @@ const SLIDES: Slide[] = [
     tag: 'FOUNDATIONAL MANDATE',
     title: 'Our Mission',
     tagColor: 'text-emerald-800',
-    image: '/src/assets/images/hero_fresh_produce_basket_1792228072880.jpg',
+    image: '/src/assets/images/hero_fresh_produce_basket_1792228072880.webp',
     statement: "To make fresh, high-quality produce traceably accessible at fair prices by connecting farmers directly with households and businesses through responsible sourcing, handling, and dependable delivery."
   },
   {

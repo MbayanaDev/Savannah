@@ -17,7 +17,7 @@ import {
   UserPlus
 } from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
-import savannahLogo from '../../assets/images/savannah_logo.png';
+import savannahLogo from '../../assets/images/savannah_logo.webp';
 
 export const ProfilePage: React.FC = () => {
   const {

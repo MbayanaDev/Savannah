@@ -1,10 +1,10 @@
 import React from 'react';
 import { useStore } from '../context/StoreContext';
-import profileImg from '../assets/images/profile.png';
-import shopImg from '../assets/images/shop.png';
-import arcanaDoorImg from '../assets/images/arcana_door.png';
-import savannahIconImg from '../assets/images/savannah_icon.png';
-import ordersImg from '../assets/images/orders.png';
+import profileImg from '../assets/images/profile.webp';
+import shopImg from '../assets/images/shop.webp';
+import arcanaDoorImg from '../assets/images/arcana_door.webp';
+import savannahIconImg from '../assets/images/savannah_icon.webp';
+import ordersImg from '../assets/images/orders.webp';
 
 export const MobileBottomNav: React.FC = () => {
   const {

@@ -20,7 +20,6 @@ import {
   ViewMode,
 } from '../types';
 import { INITIAL_PRODUCTS, CATEGORIES_CONFIG, SUBCATEGORIES_CONFIG } from '../data/products';
-import { NAIROBI_NEIGHBORHOODS, DEFAULT_NEIGHBORHOOD } from '../data/neighborhoods';
 import { SEED_ORDERS } from '../data/seedOrders';
 import {
   fetchRemoteCatalog,
@@ -91,6 +90,10 @@ interface StoreContextType {
   cartCount: number;
   orders: Order[];
 
+  refreshOrderPayment: (
+    orderId: string
+  ) => Promise<Order['paymentStatus']>;
+
   createOrder: (orderData: {
     customerName: string;
     customerPhone: string;
@@ -98,6 +101,7 @@ interface StoreContextType {
     deliverySlot: string;
     deliveryMethod: 'express' | 'scheduled';
     dropoffNote?: string;
+    checkoutRequestId: string;
   }) => Promise<Order>;
 
   initiateKcbPayment: (
@@ -164,18 +168,31 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   });
 
   // Selected Nairobi neighborhood
-  const [selectedNeighborhood, setSelectedNeighborhood] = useState<NairobiNeighborhood>(() => {
-    try {
-      const saved = localStorage.getItem('savannah_neighborhood');
-      if (saved) {
-        const found = NAIROBI_NEIGHBORHOODS.find(n => n.id === JSON.parse(saved).id);
-        if (found) return found;
-      }
-    } catch (e) {
-      console.error(e);
+  const [selectedNeighborhoodId, setSelectedNeighborhoodId] = useState<string>(() => {
+  try {
+    const saved = localStorage.getItem('savannah_neighborhood');
+
+    if (!saved) return '';
+
+    // Supports both the old saved object and the new saved ID.
+    const parsed: unknown = JSON.parse(saved);
+
+    if (typeof parsed === 'string') return parsed;
+
+    if (
+      typeof parsed === 'object' &&
+      parsed !== null &&
+      'id' in parsed &&
+      typeof parsed.id === 'string'
+    ) {
+      return parsed.id;
     }
-    return DEFAULT_NEIGHBORHOOD;
-  });
+  } catch (error) {
+    console.error('[Delivery] Could not restore selected zone:', error);
+  }
+
+  return '';
+});
 
   // Authentication State
   const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
@@ -238,9 +255,19 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
       const { data, error } = await supabase
         .from('delivery_zones')
-        .select(
-          'zone_id, name, delivery_fee_minor, free_threshold_minor, express_available, is_active'
-        )
+        .select(`
+          zone_id,
+          name,
+          zone,
+          popular_estates,
+          min_delivery_minutes,
+          max_delivery_minutes,
+          delivery_fee_minor,
+          free_threshold_minor,
+          express_fee,
+          express_available,
+          is_active
+        `)
         .eq('is_active', true)
         .order('name');
 
@@ -250,7 +277,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         console.error('[Supabase] Could not load delivery zones:', error);
         setDeliveryZones([]);
       } else {
-        setDeliveryZones((data ?? []) as DeliveryZone[]);
+        setDeliveryZones(data ?? []);
       }
 
       setIsLoadingDeliveryZones(false);
@@ -262,6 +289,50 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       cancelled = true;
     };
   }, []);
+
+  const selectedZone =
+    deliveryZones.find(zone => zone.zone_id === selectedNeighborhoodId) ??
+    deliveryZones[0];
+
+  const selectedNeighborhood: NairobiNeighborhood = selectedZone
+  ? {
+      id: selectedZone.zone_id,
+      name: selectedZone.name,
+      zone: selectedZone.zone as NairobiNeighborhood['zone'],
+      popularEstate: selectedZone.popular_estates,
+      minMins: selectedZone.min_delivery_minutes,
+      maxMins: selectedZone.max_delivery_minutes,
+      deliveryFee: selectedZone.delivery_fee_minor / 100,
+      freeThreshold: selectedZone.free_threshold_minor / 100,
+      expressAvailable: selectedZone.express_available,
+      expressFee: selectedZone.express_fee / 100,
+    }
+  : {
+      id: '',
+      name: 'Delivery unavailable',
+      zone: 'Central',
+      popularEstate: '',
+      minMins: 0,
+      maxMins: 0,
+      deliveryFee: 0,
+      freeThreshold: 0,
+      expressAvailable: false,
+      expressFee: 0,
+    };
+
+  const setSelectedNeighborhood = (neighborhood: NairobiNeighborhood) => {
+    const exists = deliveryZones.some(
+      zone => zone.zone_id === neighborhood.id
+    );
+
+    if (!exists) {
+      showToast('That delivery area is no longer available.', 'warning');
+      return;
+    }
+
+    setSelectedNeighborhoodId(neighborhood.id);
+  };
+
 
   // Load the address book whenever the authenticated user changes.
   useEffect(() => {
@@ -307,6 +378,24 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
         const defaultAddress = addresses.find(address => address.isDefault);
         setSelectedAddressId(defaultAddress?.id ?? addresses[0]?.id ?? '');
+
+        const initialAddress =
+          defaultAddress ?? addresses[0];
+
+        if (initialAddress) {
+          const matchingZone = deliveryZones.find(
+            zone => zone.zone_id === initialAddress.deliveryZoneId
+          );
+
+          if (matchingZone) {
+            setSelectedNeighborhoodId(matchingZone.zone_id);
+            setSelectedAddressId(initialAddress.id);
+          } else {
+            setSelectedAddressId('');
+          }
+        } else {
+          setSelectedAddressId('');
+        }
       }
 
       setIsLoadingAddresses(false);
@@ -328,7 +417,21 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
     if (!address) return;
 
+    const matchingZone = deliveryZones.find(
+      zone => zone.zone_id === address.deliveryZoneId
+    );
+
+    if (!matchingZone) {
+      showToast(
+        'The delivery area for this address is currently unavailable.',
+        'warning'
+      );
+      return;
+    }
+
+    setSelectedNeighborhoodId(matchingZone.zone_id);
     setSelectedAddressId(id);
+
     showToast(`Delivery location set to ${address.label}`, 'success');
   };
 
@@ -488,12 +591,20 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         throw new Error('Address not found.');
       }
 
+      const matchingZone = deliveryZones.find(
+        zone => zone.zone_id === address.deliveryZoneId
+      );
+
+      if (!matchingZone) {
+        throw new Error('The delivery area for this address is unavailable.');
+      }
+
       await updateSavedAddress({
         ...address,
         isDefault: true,
       });
 
-      setSelectedAddressId(id);
+      selectAddress(id);
     };
 
   // Cart
@@ -1052,11 +1163,18 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   useEffect(() => {
     try {
-      localStorage.setItem('savannah_neighborhood', JSON.stringify(selectedNeighborhood));
-    } catch (e) {
-      console.error(e);
+      if (selectedZone) {
+        localStorage.setItem(
+          'savannah_neighborhood',
+          JSON.stringify(selectedZone.zone_id)
+        );
+      } else {
+        localStorage.removeItem('savannah_neighborhood');
+      }
+    } catch (error) {
+      console.error('[Delivery] Could not persist selected zone:', error);
     }
-  }, [selectedNeighborhood]);
+  }, [selectedZone?.zone_id]);
 
   useEffect(() => {
     if (!isAuthReady || currentUser || !isCartReady) return;
@@ -1088,9 +1206,25 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   // Cart Calculations
   const cartSubtotal = cart.reduce((sum, item) => sum + item.product.price * item.quantity, 0);
-  const isFreeDelivery = cartSubtotal >= selectedNeighborhood.freeThreshold && cartSubtotal > 0;
-  const deliveryFee = cart.length === 0 ? 0 : isFreeDelivery ? 0 : selectedNeighborhood.deliveryFee;
-  const freeDeliveryRemaining = Math.max(0, selectedNeighborhood.freeThreshold - cartSubtotal);
+
+  const hasDeliveryZone = Boolean(selectedZone);
+
+  const isFreeDelivery =
+    hasDeliveryZone &&
+    cartSubtotal >= selectedNeighborhood.freeThreshold &&
+    cartSubtotal > 0;
+
+  const deliveryFee =
+    cart.length === 0 || !hasDeliveryZone
+      ? 0
+      : isFreeDelivery
+        ? 0
+        : selectedNeighborhood.deliveryFee;
+
+  const freeDeliveryRemaining = hasDeliveryZone
+    ? Math.max(0, selectedNeighborhood.freeThreshold - cartSubtotal)
+    : 0;
+
   const cartTotal = cartSubtotal + deliveryFee;
   const cartCount = cart.reduce((sum, item) => sum + item.quantity, 0);
 
@@ -1162,6 +1296,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     deliverySlot: string;
     deliveryMethod: 'express' | 'scheduled';
     dropoffNote?: string;
+    checkoutRequestId: string;
   }): Promise<Order> => {
     if (!supabase || !isSupabaseConfigured) {
       throw new Error('The database connection is not available.');
@@ -1238,6 +1373,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           delivery_slot: orderData.deliverySlot,
         },
         p_customer_note: orderData.dropoffNote?.trim() || undefined,
+        p_checkout_request_id: orderData.checkoutRequestId,
       }
     );
 
@@ -1259,7 +1395,6 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     if (readOrderError || !orderRow) {
       // Do not leave the cart ready for accidental duplicate submission:
       // the RPC has already created the order.
-      clearCart();
       setIsCheckoutOpen(false);
       setViewMode('orders');
 
@@ -1274,7 +1409,6 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       .eq('order_id', createdOrderId);
 
     if (readItemsError || !itemRows) {
-      clearCart();
       setIsCheckoutOpen(false);
       setViewMode('orders');
 
@@ -1290,7 +1424,6 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         ...prev.filter(order => order.id !== newOrder.id)
       ]);
     setActiveTrackOrder(newOrder);
-    clearCart();
 
     return newOrder;
   };
@@ -1346,6 +1479,145 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
       return data;
   };
+
+  const refreshOrderPayment = async (
+    orderId: string
+  ): Promise<Order['paymentStatus']> => {
+    if (!supabase || !isSupabaseConfigured) {
+      throw new Error('The database connection is not available.');
+    }
+
+    const { data: payments, error } = await supabase
+      .from('payments')
+      .select('status, provider_transaction_id, created_at')
+      .eq('order_id', orderId)
+      .order('created_at', { ascending: false });
+
+    if (error) {
+      throw new Error(`Could not refresh payment status: ${error.message}`);
+    }
+
+    // No payment record is not proof of failure.
+    const successfulPayment = payments?.find(
+      payment => payment.status === 'succeeded'
+    );
+
+    const latestPayment = payments?.[0];
+
+    let paymentStatus: Order['paymentStatus'];
+
+    if (successfulPayment) {
+      paymentStatus = 'paid';
+    } else if (!latestPayment) {
+      paymentStatus = 'unknown';
+    } else {
+      switch (latestPayment.status) {
+        case 'created':
+        case 'initiating':
+        case 'pending':
+          paymentStatus = 'pending';
+          break;
+
+        case 'failed':
+          paymentStatus = 'failed';
+          break;
+
+        case 'unknown':
+        default:
+          paymentStatus = 'unknown';
+          break;
+      }
+    }
+
+    const transactionCode = successfulPayment?.provider_transaction_id ?? undefined;
+
+    const updateOrder = (order: Order): Order => ({
+      ...order,
+      paymentMethod: 'mpesa',
+      paymentStatus,
+      mpesaCode: transactionCode,
+    });
+
+    setOrders(previous =>
+      previous.map(order =>
+        order.id === orderId ? updateOrder(order) : order
+      )
+    );
+
+    setActiveTrackOrder(previous =>
+      previous?.id === orderId ? updateOrder(previous) : previous
+    );
+
+    return paymentStatus;
+  };
+
+  // Reconcile outstanding M-Pesa payments when the customer opens Orders.
+  useEffect(() => {
+    if (
+      !isAuthReady ||
+      !currentUser?.id ||
+      viewMode !== 'orders' ||
+      !supabase ||
+      !isSupabaseConfigured
+    ) {
+      return;
+    }
+
+    const client = supabase;
+    if (!client) return;
+
+    let cancelled = false;
+
+    const reconcileOutstandingPayments = async () => {
+      // Only reconcile outstanding attempts belonging to the signed-in user.
+      // Exclude seed/demo IDs and definitive payment outcomes.
+      const candidateOrderIds = [
+        ...new Set(
+          orders
+            .filter(
+              order =>
+                order.paymentMethod === 'mpesa' &&
+                (order.paymentStatus === 'pending' ||
+                  order.paymentStatus === 'unknown') &&
+                /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+                  order.id
+                )
+            )
+            .map(order => order.id)
+        ),
+      ];
+
+      if (candidateOrderIds.length === 0) return;
+
+      const { data: ownedOrders, error } = await client
+        .from('orders')
+        .select('id')
+        .in('id', candidateOrderIds)
+        .eq('user_id', currentUser.id);
+
+      if (cancelled) return;
+
+      if (error) {
+        console.error(
+          '[Payments] Could not verify order ownership:',
+          error
+        );
+        return;
+      }
+
+      const verifiedOrderIds = (ownedOrders ?? []).map(order => order.id);
+
+      await Promise.allSettled(
+        verifiedOrderIds.map(orderId => refreshOrderPayment(orderId))
+      );
+    };
+
+    void reconcileOutstandingPayments();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isAuthReady, currentUser?.id, viewMode]);
 
   // Update order status (Admin / Dispatcher)
   const updateOrderStatus = (
@@ -1482,6 +1754,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         cartTotal,
         cartCount,
         orders,
+        refreshOrderPayment,
         createOrder,
         initiateKcbPayment,
         updateOrderStatus,

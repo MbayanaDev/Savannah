@@ -7,7 +7,6 @@ import type {
   Product,
   VariantSpecification,
 } from '../types';
-import { DEFAULT_NEIGHBORHOOD, NAIROBI_NEIGHBORHOODS } from '../data/neighborhoods';
 
 type OrderRow = Database['public']['Tables']['orders']['Row'];
 type OrderItemRow = Database['public']['Tables']['order_items']['Row'];
@@ -47,25 +46,24 @@ const mapOrderStatus = (status: string): OrderStatus => {
   }
 };
 
-const mapNeighborhood = (shipping: JsonObject): NairobiNeighborhood => {
-  const neighborhoodId = asString(shipping.neighborhood_id);
+const mapNeighborhood = (shipping: JsonObject): NairobiNeighborhood => ({
+  id: asString(
+    shipping.neighborhood_id,
+    asString(shipping.delivery_zone_id, 'historical')
+  ),
+  name: asString(shipping.neighborhood_name, 'Unknown delivery area'),
 
-  const configuredNeighborhood = NAIROBI_NEIGHBORHOODS.find(
-    (neighborhood) => neighborhood.id === neighborhoodId
-  );
-
-  if (configuredNeighborhood) {
-    return configuredNeighborhood;
-  }
-
-  const fallback = DEFAULT_NEIGHBORHOOD;
-
-  return {
-    ...fallback,
-    id: neighborhoodId || fallback.id,
-    name: asString(shipping.neighborhood_name, fallback.name),
-  };
-};
+  // These fields were not included in the historical shipping snapshot.
+  // Do not retrieve their current values from delivery_zones.
+  zone: 'Central',
+  popularEstate: '',
+  minMins: 0,
+  maxMins: 0,
+  deliveryFee: 0,
+  freeThreshold: 0,
+  expressAvailable: false,
+  expressFee: 0,
+});
 
 const mapSpecification = (
   value: unknown

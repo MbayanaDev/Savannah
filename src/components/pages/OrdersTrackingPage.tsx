@@ -668,12 +668,34 @@ export const OrdersTrackingPage: React.FC = () => {
                             </div>
                             <div className="text-[11px] text-stone-700">
                               <span className="font-semibold text-stone-900">Payment: </span>
-                              <span className={o.paymentStatus === 'paid' ? 'text-emerald-800 font-bold' : 'text-amber-800'}>
+                              <span className={
+                                o.paymentStatus === 'paid'
+                                  ? 'text-emerald-800 font-bold'
+                                  : 'text-amber-800'
+                              }>
                                 {o.paymentStatus === 'paid'
-                                  ? (o.paymentMethod === 'cash' || o.paymentMethod === 'cod')
-                                    ? (o.mpesaCode ? `Paid Cash (Ref: ${o.mpesaCode})` : 'Paid Cash on Delivery')
-                                    : `Paid via M-Pesa (${o.mpesaCode || 'QKM63256030WA'})`
-                                  : 'Pay on delivery'}
+                                  ? o.paymentMethod === 'mpesa'
+                                    ? o.mpesaCode
+                                      ? `Paid via M-Pesa (Ref: ${o.mpesaCode})`
+                                      : 'M-Pesa payment confirmed'
+                                    : o.paymentMethod === 'cash' || o.paymentMethod === 'cod'
+                                      ? 'Paid Cash on Delivery'
+                                      : o.paymentMethod === 'card'
+                                        ? 'Paid by Card'
+                                        : 'Payment confirmed'
+                                  : o.paymentMethod === 'mpesa'
+                                    ? o.paymentStatus === 'pending'
+                                      ? 'Awaiting M-Pesa confirmation'
+                                      : o.paymentStatus === 'unknown'
+                                        ? 'M-Pesa payment being reconciled'
+                                        : o.paymentStatus === 'failed'
+                                          ? 'M-Pesa payment failed'
+                                          : 'M-Pesa payment not started'
+                                    : o.paymentMethod === 'cash' || o.paymentMethod === 'cod'
+                                      ? 'Pay on delivery'
+                                      : o.paymentMethod === 'card'
+                                        ? 'Awaiting card payment'
+                                        : 'Payment not started'}
                               </span>
                             </div>
                             <div className="text-[10.5px] text-stone-500 flex items-center gap-1 pt-1">

@@ -12,8 +12,159 @@ export type Database = {
   __InternalSupabase: {
     PostgrestVersion: "14.18"
   }
+  graphql_public: {
+    Tables: {
+      [_ in never]: never
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      graphql: {
+        Args: {
+          extensions?: Json
+          operationName?: string
+          query?: string
+          variables?: Json
+        }
+        Returns: Json
+      }
+    }
+    Enums: {
+      [_ in never]: never
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
   public: {
     Tables: {
+      arcana_initiatives: {
+        Row: {
+          biggest_challenge: string | null
+          converted_at: string | null
+          converted_user_id: string | null
+          created_at: string
+          created_by: string | null
+          deleted_at: string | null
+          email: string | null
+          family_size: string | null
+          family_size_other: string | null
+          farm_acreage: number | null
+          farm_location: string | null
+          farming_practice: string | null
+          farming_practice_other: string | null
+          first_name: string | null
+          form_input: Json
+          full_name: string
+          id: string
+          invited_at: string | null
+          neighborhood: string | null
+          neighbourhood_other: string | null
+          notes: string | null
+          optional_opinions: string[]
+          optional_opinions_other: string[]
+          organisation_name: string | null
+          partnership_area: string | null
+          partnership_detail: string | null
+          phone_email: string
+          phone_number: string | null
+          primary_crop: Json | null
+          primary_crop_other: string | null
+          role_type: string
+          second_name: string | null
+          source: string | null
+          status: string
+          terms_consent_given_at: string
+          updated_at: string
+          updated_by: string | null
+          updates_consent_given_at: string
+          updates_consent_withdrawn_at: string | null
+        }
+        Insert: {
+          biggest_challenge?: string | null
+          converted_at?: string | null
+          converted_user_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          deleted_at?: string | null
+          email?: string | null
+          family_size?: string | null
+          family_size_other?: string | null
+          farm_acreage?: number | null
+          farm_location?: string | null
+          farming_practice?: string | null
+          farming_practice_other?: string | null
+          first_name?: string | null
+          form_input?: Json
+          full_name: string
+          id?: string
+          invited_at?: string | null
+          neighborhood?: string | null
+          neighbourhood_other?: string | null
+          notes?: string | null
+          optional_opinions?: string[]
+          optional_opinions_other?: string[]
+          organisation_name?: string | null
+          partnership_area?: string | null
+          partnership_detail?: string | null
+          phone_email: string
+          phone_number?: string | null
+          primary_crop?: Json | null
+          primary_crop_other?: string | null
+          role_type: string
+          second_name?: string | null
+          source?: string | null
+          status?: string
+          terms_consent_given_at?: string
+          updated_at?: string
+          updated_by?: string | null
+          updates_consent_given_at?: string
+          updates_consent_withdrawn_at?: string | null
+        }
+        Update: {
+          biggest_challenge?: string | null
+          converted_at?: string | null
+          converted_user_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          deleted_at?: string | null
+          email?: string | null
+          family_size?: string | null
+          family_size_other?: string | null
+          farm_acreage?: number | null
+          farm_location?: string | null
+          farming_practice?: string | null
+          farming_practice_other?: string | null
+          first_name?: string | null
+          form_input?: Json
+          full_name?: string
+          id?: string
+          invited_at?: string | null
+          neighborhood?: string | null
+          neighbourhood_other?: string | null
+          notes?: string | null
+          optional_opinions?: string[]
+          optional_opinions_other?: string[]
+          organisation_name?: string | null
+          partnership_area?: string | null
+          partnership_detail?: string | null
+          phone_email?: string
+          phone_number?: string | null
+          primary_crop?: Json | null
+          primary_crop_other?: string | null
+          role_type?: string
+          second_name?: string | null
+          source?: string | null
+          status?: string
+          terms_consent_given_at?: string
+          updated_at?: string
+          updated_by?: string | null
+          updates_consent_given_at?: string
+          updates_consent_withdrawn_at?: string | null
+        }
+        Relationships: []
+      }
       batch_movements: {
         Row: {
           batch_id: string
@@ -179,6 +330,33 @@ export type Database = {
         }
         Relationships: []
       }
+      counties: {
+        Row: {
+          code: number
+          created_at: string
+          name: string
+          region: string | null
+          symbol: string | null
+          updated_at: string
+        }
+        Insert: {
+          code: number
+          created_at?: string
+          name: string
+          region?: string | null
+          symbol?: string | null
+          updated_at?: string
+        }
+        Update: {
+          code?: number
+          created_at?: string
+          name?: string
+          region?: string | null
+          symbol?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       customer_addresses: {
         Row: {
           building_house_number: string | null
@@ -237,8 +415,12 @@ export type Database = {
           express_fee: number
           free_threshold_minor: number
           is_active: boolean
+          max_delivery_minutes: number
+          min_delivery_minutes: number
           name: string
+          popular_estates: string
           updated_at: string
+          zone: string
           zone_id: string
         }
         Insert: {
@@ -248,8 +430,12 @@ export type Database = {
           express_fee?: number
           free_threshold_minor: number
           is_active?: boolean
+          max_delivery_minutes: number
+          min_delivery_minutes: number
           name: string
+          popular_estates: string
           updated_at?: string
+          zone: string
           zone_id: string
         }
         Update: {
@@ -259,8 +445,12 @@ export type Database = {
           express_fee?: number
           free_threshold_minor?: number
           is_active?: boolean
+          max_delivery_minutes?: number
+          min_delivery_minutes?: number
           name?: string
+          popular_estates?: string
           updated_at?: string
+          zone?: string
           zone_id?: string
         }
         Relationships: []
@@ -757,6 +947,51 @@ export type Database = {
         }
         Relationships: []
       }
+      partners_social_proof: {
+        Row: {
+          alt_text: string
+          created_at: string
+          created_by: string | null
+          deleted_at: string | null
+          id: string
+          is_active: boolean
+          link_url: string | null
+          logo_url: string
+          name: string
+          sort_order: number
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          alt_text: string
+          created_at?: string
+          created_by?: string | null
+          deleted_at?: string | null
+          id?: string
+          is_active?: boolean
+          link_url?: string | null
+          logo_url: string
+          name: string
+          sort_order?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          alt_text?: string
+          created_at?: string
+          created_by?: string | null
+          deleted_at?: string | null
+          id?: string
+          is_active?: boolean
+          link_url?: string | null
+          logo_url?: string
+          name?: string
+          sort_order?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
       payment_events: {
         Row: {
           event_type: string
@@ -817,6 +1052,8 @@ export type Database = {
           initiated_at: string | null
           order_id: string
           provider: string
+          provider_checkout_request_id: string | null
+          provider_merchant_request_id: string | null
           provider_reference: string | null
           provider_transaction_id: string | null
           status: string
@@ -834,6 +1071,8 @@ export type Database = {
           initiated_at?: string | null
           order_id: string
           provider?: string
+          provider_checkout_request_id?: string | null
+          provider_merchant_request_id?: string | null
           provider_reference?: string | null
           provider_transaction_id?: string | null
           status?: string
@@ -851,6 +1090,8 @@ export type Database = {
           initiated_at?: string | null
           order_id?: string
           provider?: string
+          provider_checkout_request_id?: string | null
+          provider_merchant_request_id?: string | null
           provider_reference?: string | null
           provider_transaction_id?: string | null
           status?: string
@@ -1707,6 +1948,56 @@ export type Database = {
           isSetofReturn: true
         }
       }
+      fn_list_my_intake: {
+        Args: never
+        Returns: {
+          biggest_challenge: string | null
+          converted_at: string | null
+          converted_user_id: string | null
+          created_at: string
+          created_by: string | null
+          deleted_at: string | null
+          email: string | null
+          family_size: string | null
+          family_size_other: string | null
+          farm_acreage: number | null
+          farm_location: string | null
+          farming_practice: string | null
+          farming_practice_other: string | null
+          first_name: string | null
+          form_input: Json
+          full_name: string
+          id: string
+          invited_at: string | null
+          neighborhood: string | null
+          neighbourhood_other: string | null
+          notes: string | null
+          optional_opinions: string[]
+          optional_opinions_other: string[]
+          organisation_name: string | null
+          partnership_area: string | null
+          partnership_detail: string | null
+          phone_email: string
+          phone_number: string | null
+          primary_crop: Json | null
+          primary_crop_other: string | null
+          role_type: string
+          second_name: string | null
+          source: string | null
+          status: string
+          terms_consent_given_at: string
+          updated_at: string
+          updated_by: string | null
+          updates_consent_given_at: string
+          updates_consent_withdrawn_at: string | null
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "arcana_initiatives"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
       fn_lot_has_certification: {
         Args: { p_certification: Json; p_type: string }
         Returns: boolean
@@ -1757,6 +2048,106 @@ export type Database = {
           sku: string
           variant_id: string
         }[]
+      }
+      fn_soft_delete_arcana_initiative: {
+        Args: { p_id: string }
+        Returns: {
+          biggest_challenge: string | null
+          converted_at: string | null
+          converted_user_id: string | null
+          created_at: string
+          created_by: string | null
+          deleted_at: string | null
+          email: string | null
+          family_size: string | null
+          family_size_other: string | null
+          farm_acreage: number | null
+          farm_location: string | null
+          farming_practice: string | null
+          farming_practice_other: string | null
+          first_name: string | null
+          form_input: Json
+          full_name: string
+          id: string
+          invited_at: string | null
+          neighborhood: string | null
+          neighbourhood_other: string | null
+          notes: string | null
+          optional_opinions: string[]
+          optional_opinions_other: string[]
+          organisation_name: string | null
+          partnership_area: string | null
+          partnership_detail: string | null
+          phone_email: string
+          phone_number: string | null
+          primary_crop: Json | null
+          primary_crop_other: string | null
+          role_type: string
+          second_name: string | null
+          source: string | null
+          status: string
+          terms_consent_given_at: string
+          updated_at: string
+          updated_by: string | null
+          updates_consent_given_at: string
+          updates_consent_withdrawn_at: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "arcana_initiatives"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      fn_submit_arcana_intake: {
+        Args: { p_payload: Json }
+        Returns: {
+          biggest_challenge: string | null
+          converted_at: string | null
+          converted_user_id: string | null
+          created_at: string
+          created_by: string | null
+          deleted_at: string | null
+          email: string | null
+          family_size: string | null
+          family_size_other: string | null
+          farm_acreage: number | null
+          farm_location: string | null
+          farming_practice: string | null
+          farming_practice_other: string | null
+          first_name: string | null
+          form_input: Json
+          full_name: string
+          id: string
+          invited_at: string | null
+          neighborhood: string | null
+          neighbourhood_other: string | null
+          notes: string | null
+          optional_opinions: string[]
+          optional_opinions_other: string[]
+          organisation_name: string | null
+          partnership_area: string | null
+          partnership_detail: string | null
+          phone_email: string
+          phone_number: string | null
+          primary_crop: Json | null
+          primary_crop_other: string | null
+          role_type: string
+          second_name: string | null
+          source: string | null
+          status: string
+          terms_consent_given_at: string
+          updated_at: string
+          updated_by: string | null
+          updates_consent_given_at: string
+          updates_consent_withdrawn_at: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "arcana_initiatives"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       fn_valid_farm_plots: { Args: { p_plots: Json }; Returns: boolean }
       fn_valid_lot_certifications: { Args: { p_certs: Json }; Returns: boolean }
@@ -2002,6 +2393,9 @@ export type CompositeTypes<
     : never
 
 export const Constants = {
+  graphql_public: {
+    Enums: {},
+  },
   public: {
     Enums: {
       batch_movement_type: [

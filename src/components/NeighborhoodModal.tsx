@@ -14,7 +14,6 @@ import {
   ArrowLeftRight
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
-import { NAIROBI_NEIGHBORHOODS } from '../data/neighborhoods';
 import { NairobiNeighborhood, SavedAddress } from '../types';
 
 export const NeighborhoodModal: React.FC = () => {
@@ -208,10 +207,25 @@ export const NeighborhoodModal: React.FC = () => {
     }
   };
 
-  const filteredNeighborhoods = NAIROBI_NEIGHBORHOODS.filter(n =>
-    n.name.toLowerCase().includes(search.toLowerCase()) ||
-    n.popularEstate.toLowerCase().includes(search.toLowerCase()) ||
-    n.zone.toLowerCase().includes(search.toLowerCase())
+  const availableNeighborhoods: NairobiNeighborhood[] = deliveryZones.map(zone => ({
+    id: zone.zone_id,
+    name: zone.name,
+    zone: zone.zone as NairobiNeighborhood['zone'],
+    popularEstate: zone.popular_estates,
+    minMins: zone.min_delivery_minutes,
+    maxMins: zone.max_delivery_minutes,
+    deliveryFee: zone.delivery_fee_minor / 100,
+    freeThreshold: zone.free_threshold_minor / 100,
+    expressAvailable: zone.express_available,
+    expressFee: (zone.express_fee ?? 0) / 100,
+  }));
+
+  const normalizedSearch = search.trim().toLowerCase();
+
+  const filteredNeighborhoods = availableNeighborhoods.filter(neighborhood =>
+    neighborhood.name.toLowerCase().includes(normalizedSearch) ||
+    neighborhood.popularEstate.toLowerCase().includes(normalizedSearch) ||
+    neighborhood.zone.toLowerCase().includes(normalizedSearch)
   );
 
   const handleSelectNeighborhood = (n: NairobiNeighborhood) => {
@@ -544,6 +558,16 @@ export const NeighborhoodModal: React.FC = () => {
 
             {/* Neighborhood Containers List */}
             <div className="p-3.5 sm:p-4 overflow-y-auto overscroll-contain space-y-3 flex-1 bg-[#FCFBF8]">
+              {isLoadingDeliveryZones ? (
+                <div className="p-8 text-center text-sm text-stone-500">
+                  Loading delivery areas...
+                </div>
+              ) : deliveryZones.length === 0 ? (
+                <div className="p-8 text-center bg-white rounded-xl border border-stone-200 text-stone-500 text-sm">
+                  Delivery areas are currently unavailable. Please try again later.
+                </div>
+              ) : (
+                <>
               {filteredNeighborhoods.map((n) => {
                 const isSelected = selectedNeighborhood.id === n.id;
                 const subareas = n.popularEstate
@@ -611,7 +635,7 @@ export const NeighborhoodModal: React.FC = () => {
 
                         <div className="pt-1.5 border-t border-stone-200/60 text-xs">
                           <span className="font-bold text-stone-900 font-mono">
-                            {n.expressAvailable ? `KES ${n.deliveryFee}` : '—'}
+                            {n.expressAvailable ? `KES ${n.expressFee ?? 0}` : '—'}
                           </span>
                         </div>
                       </div>
@@ -624,7 +648,7 @@ export const NeighborhoodModal: React.FC = () => {
                             Scheduled
                           </span>
                           <span className="text-[11px] font-mono font-semibold text-stone-700">
-                            1-3hrs
+                            {n.minMins}-{n.maxMins} mins
                           </span>
                         </div>
 
@@ -648,6 +672,8 @@ export const NeighborhoodModal: React.FC = () => {
                 <div className="p-8 text-center bg-white rounded-xl border border-stone-200 text-stone-500 text-sm">
                   No neighborhoods found matching &ldquo;{search}&rdquo;. You can also pick from your saved addresses.
                 </div>
+              )}
+                </>
               )}
             </div>
           </div>
@@ -863,7 +889,7 @@ export const NeighborhoodModal: React.FC = () => {
             <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
               {savedAddresses.map((addr) => {
                 const Icon = getAddressIcon(addr.iconName);
-                const isCurrentDefault = addr.id;
+                const isCurrentDefault = addr.isDefault;
                 return (
                   <div
                     key={addr.id}

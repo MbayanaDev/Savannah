@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Download, Share, X } from 'lucide-react';
 import { usePWAInstall } from '../hooks/usePWAInstall';
-import savannahIcon from '../assets/images/savannah_icon.png';
+import savannahIcon from '../assets/images/savannah_icon.webp';
 import { useBodyScrollLock } from '../utils/scrollLock';
 
 interface PWAInstallButtonProps {
@@ -35,32 +35,40 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
   return (
     <>
       {variant === 'drawer' ? (
-        <button
-          onClick={handleClick}
-          className={`w-full px-3 py-2.5 rounded-xl text-left text-xs sm:text-sm font-medium text-stone-800 hover:bg-stone-100 transition-colors flex items-center justify-between cursor-pointer group border border-stone-200/80 bg-[#FBF9F5] shadow-2xs ${className}`}
+        <div
+          className={`w-full px-3 py-2.5 rounded-xl text-left text-xs sm:text-sm font-medium text-stone-800 transition-colors flex items-center justify-between group border border-stone-200/80 bg-[#FBF9F5] shadow-2xs ${className}`}
         >
-          <div className="flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={handleClick}
+            className="flex flex-1 min-w-0 items-center gap-2.5 text-left cursor-pointer"
+            aria-label="Install Savannah Fresh app"
+          >
             <img
               src={savannahIcon}
-              alt="Savannah Fresh App Icon"
+              alt=""
               className="w-8 h-8 rounded-xl object-contain shadow-xs border border-stone-200 bg-white group-hover:scale-105 transition-transform shrink-0"
             />
-            <div className="flex flex-col">
-              <span className="font-semibold text-stone-900 leading-tight">Install Savannah App</span>
-              <span className="text-[10px] text-stone-500 font-medium">Fast access from your home screen</span>
-            </div>
-          </div>
-          <div
-            onClick={(e) => {
-              e.stopPropagation();
-              setShowIOSGuide(true);
-            }}
-            className="flex items-center gap-1 bg-[#173b28] text-white px-2 py-1 rounded-lg text-[11px] font-semibold shadow-2xs group-hover:bg-[#123020] transition-colors"
+            <span className="flex flex-col">
+              <span className="font-semibold text-stone-900 leading-tight">
+                Install Savannah App
+              </span>
+              <span className="text-[10px] text-stone-500 font-medium">
+                Fast access from your home screen
+              </span>
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowIOSGuide(true)}
+            className="flex items-center gap-1 bg-[#173b28] text-white px-2 py-1 rounded-lg text-[11px] font-semibold shadow-2xs hover:bg-[#123020] transition-colors cursor-pointer shrink-0"
+            aria-label="View installation instructions"
           >
-            <Download className="w-3 h-3 text-white" />
-            <span>guide</span>
-          </div>
-        </button>
+            <Download className="w-3 h-3" />
+            <span>Guide</span>
+          </button>
+        </div>
       ) : (
         <button
           onClick={handleClick}

@@ -15,42 +15,42 @@ import { useStore } from '../context/StoreContext';
 import { Category } from '../types';
 import { CATEGORIES_CONFIG, SUBCATEGORIES_CONFIG } from '../data/products';
 import { SEED_ORDERS } from '../data/seedOrders';
-import savannahLogo from '../assets/images/savannah_logo.png';
-import profileImg from '../assets/images/profile.png';
-import ordersImg from '../assets/images/orders.png';
-import arcanaDoorImg from '../assets/images/arcana_door.png';
+import savannahLogo from '../assets/images/savannah_logo.webp';
+import profileImg from '../assets/images/profile.webp';
+import ordersImg from '../assets/images/orders.webp';
+import arcanaDoorImg from '../assets/images/arcana_door.webp';
 import { useBodyScrollLock } from '../utils/scrollLock';
 import { PWAInstallButton } from './PWAInstallButton';
 
 const DRAWER_BANNERS = [
   {
     id: 1,
-    image: '/src/assets/images/hero_fresh_produce_basket_1792228072880.jpg',
-    thumbImage: '/src/assets/images/product_spinach_kale_1792228088029.jpg',
+    image: '/src/assets/images/hero_fresh_produce_basket_1792228072880.webp',
+    thumbImage: '/src/assets/images/product_spinach_kale_1792228088029.webp',
     badge: 'DAWN HARVEST',
     title: 'Highland Farm Fresh',
     discountText: '-24% discount'
   },
   {
     id: 2,
-    image: '/src/assets/images/product_hass_avocado_1792228088344.jpg',
-    thumbImage: '/src/assets/images/product_hass_avocado_1792228088344.jpg',
+    image: '/src/assets/images/product_hass_avocado_1792228088344.webp',
+    thumbImage: '/src/assets/images/product_hass_avocado_1792228088344.webp',
     badge: 'SEASON PEAK',
     title: 'Creamy Hass Avocados',
     discountText: '-20% discount'
   },
   {
     id: 3,
-    image: '/src/assets/images/product_spinach_kale_1792228088029.jpg',
-    thumbImage: '/src/assets/images/hero_fresh_produce_basket_1792228072880.jpg',
+    image: '/src/assets/images/product_spinach_kale_1792228088029.webp',
+    thumbImage: '/src/assets/images/hero_fresh_produce_basket_1792228072880.webp',
     badge: 'ORGANIC GREENS',
     title: 'Crisp Sukuma & Traditional Mboga',
     discountText: '-15% discount'
   },
   {
     id: 4,
-    image: '/src/assets/images/category_aromatics_1792245411534.jpg',
-    thumbImage: '/src/assets/images/category_aromatics_1792245411534.jpg',
+    image: '/src/assets/images/category_aromatics_1792245411534.webp',
+    thumbImage: '/src/assets/images/category_aromatics_1792245411534.webp',
     badge: 'FRESH HERBS',
     title: 'Kitchen Aromatics',
     discountText: '-25% discount'

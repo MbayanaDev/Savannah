@@ -100,8 +100,22 @@ export const OrderDispatch: React.FC = () => {
                   {order.status.replace(/_/g, ' ')}
                 </span>
                 {order.paymentMethod === 'mpesa' && (
-                  <span className="text-[10px] font-mono text-[#009A44] bg-[#F2FBF5] px-1.5 py-0.5 rounded border border-[#c1e8cc]">
-                    M-Pesa: {order.mpesaCode}
+                  <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded border ${
+                    order.paymentStatus === 'paid'
+                      ? 'text-[#009A44] bg-[#F2FBF5] border-[#c1e8cc]'
+                      : 'text-amber-800 bg-amber-50 border-amber-200'
+                  }`}>
+                    {order.paymentStatus === 'paid'
+                      ? order.mpesaCode
+                        ? `M-Pesa: ${order.mpesaCode}`
+                        : 'M-Pesa confirmed'
+                      : order.paymentStatus === 'pending'
+                        ? 'M-Pesa pending'
+                        : order.paymentStatus === 'unknown'
+                          ? 'M-Pesa reconciling'
+                          : order.paymentStatus === 'failed'
+                            ? 'M-Pesa failed'
+                            : 'M-Pesa not started'}
                   </span>
                 )}
               </div>

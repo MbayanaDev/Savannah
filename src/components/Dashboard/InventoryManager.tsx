@@ -38,7 +38,7 @@ export const InventoryManager: React.FC = () => {
       unit,
       stock: Number(stock),
       lowStockThreshold: 10,
-      image: '/src/assets/images/hero_fresh_produce_basket_1792228072880.jpg',
+      image: '/src/assets/images/hero_fresh_produce_basket_1792228072880.webp',
       harvestTime: 'Picked fresh this morning',
       organicCertified,
       description: description || 'Fresh artisanal harvest straight from Kenyan highland farms.',

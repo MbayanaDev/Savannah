@@ -1,5 +1,5 @@
 import { Product, Category, CategoryInfo } from '../types';
-import arcanaDoorImg from '../assets/images/arcana_door.png';
+import arcanaDoorImg from '../assets/images/arcana_door.webp';
 
 export const CATEGORIES_CONFIG: CategoryInfo[] = [
   {
@@ -11,19 +11,19 @@ export const CATEGORIES_CONFIG: CategoryInfo[] = [
   {
     id: 'Veg',
     label: 'Veg',
-    image: '/src/assets/images/product_spinach_kale_1792228088029.jpg',
+    image: '/src/assets/images/product_spinach_kale_1792228088029.webp',
     tagline: 'Highland Greens & Vegetables'
   },
   {
     id: 'Fruits',
     label: 'Fruits',
-    image: '/src/assets/images/product_hass_avocado_1792228088344.jpg',
+    image: '/src/assets/images/product_hass_avocado_1792228088344.webp',
     tagline: 'Sun-Ripened Highland Fruits'
   },
   {
     id: 'Aromatics',
     label: 'Aromatics',
-    image: '/src/assets/images/category_aromatics_1792245411534.jpg',
+    image: '/src/assets/images/category_aromatics_1792245411534.webp',
     tagline: 'Fresh Herbs, Garlic, Ginger & Chilies'
   }
 ];
@@ -43,25 +43,25 @@ export const SUBCATEGORIES_CONFIG: SubcategoryItem[] = [
     id: 'Cooking Staples',
     name: 'Cooking Staples',
     category: 'Veg',
-    image: '/src/assets/images/hero_fresh_produce_basket_1792228072880.jpg'
+    image: '/src/assets/images/hero_fresh_produce_basket_1792228072880.webp'
   },
   {
     id: 'Salads & Crunchy Greens',
     name: 'Salads & Crunchy Greens',
     category: 'Veg',
-    image: '/src/assets/images/product_spinach_kale_1792228088029.jpg'
+    image: '/src/assets/images/product_spinach_kale_1792228088029.webp'
   },
   {
     id: 'Staple Greens',
     name: 'Staple Greens',
     category: 'Veg',
-    image: '/src/assets/images/product_spinach_kale_1792228088029.jpg'
+    image: '/src/assets/images/product_spinach_kale_1792228088029.webp'
   },
   {
     id: 'Pods & Legumes',
     name: 'Pods & Legumes',
     category: 'Veg',
-    image: '/src/assets/images/hero_fresh_produce_basket_1792228072880.jpg'
+    image: '/src/assets/images/hero_fresh_produce_basket_1792228072880.webp'
   },
 
   // Fruits
@@ -69,19 +69,19 @@ export const SUBCATEGORIES_CONFIG: SubcategoryItem[] = [
     id: 'Tropical Staples',
     name: 'Tropical Staples',
     category: 'Fruits',
-    image: '/src/assets/images/product_hass_avocado_1792228088344.jpg'
+    image: '/src/assets/images/product_hass_avocado_1792228088344.webp'
   },
   {
     id: 'Citrus & Juicing',
     name: 'Citrus & Juicing',
     category: 'Fruits',
-    image: '/src/assets/images/product_passion_fruit_1792228088974.jpg'
+    image: '/src/assets/images/product_passion_fruit_1792228088974.webp'
   },
   {
     id: 'Orchard & Berries',
     name: 'Orchard & Berries',
     category: 'Fruits',
-    image: '/src/assets/images/hero_fresh_produce_basket_1792228072880.jpg'
+    image: '/src/assets/images/hero_fresh_produce_basket_1792228072880.webp'
   },
 
   // Aromatics
@@ -89,13 +89,13 @@ export const SUBCATEGORIES_CONFIG: SubcategoryItem[] = [
     id: 'Fresh Aromatics',
     name: 'Fresh Aromatics',
     category: 'Aromatics',
-    image: '/src/assets/images/category_aromatics_1792245411534.jpg'
+    image: '/src/assets/images/category_aromatics_1792245411534.webp'
   },
   {
     id: 'Fresh Herbs',
     name: 'Fresh Herbs',
     category: 'Aromatics',
-    image: '/src/assets/images/category_aromatics_1792245411534.jpg'
+    image: '/src/assets/images/category_aromatics_1792245411534.webp'
   }
 ];
 
@@ -320,7 +320,7 @@ export const INITIAL_PRODUCTS: Product[] = [
     unit: 'Pair (~450g)',
     stock: 25,
     lowStockThreshold: 10,
-    image: '/src/assets/images/product_hass_avocado_1792228088344.jpg',
+    image: '/src/assets/images/product_hass_avocado_1792228088344.webp',
     harvestTime: 'Yesterday, Hand-picked at peak ripeness',
     organicCertified: true,
     description: 'Creamy, rich Hass avocados cultivated in the fertile volcanic red soils of Murang\'a. Perfect for morning avocado toast, guacamole, or vibrant fresh salads.',
@@ -606,7 +606,7 @@ export const INITIAL_PRODUCTS: Product[] = [
     unit: '500g crisp washed bunch',
     stock: 65,
     lowStockThreshold: 15,
-    image: '/src/assets/images/product_spinach_kale_1792228088029.jpg',
+    image: '/src/assets/images/product_spinach_kale_1792228088029.webp',
     harvestTime: 'Today 5:30 AM morning mist harvest',
     organicCertified: true,
     description: 'Tender baby spinach leaves and crisp curly African kale (sukuma wiki), grown naturally without synthetic pesticides in cool Limuru highland climate.',
@@ -650,7 +650,7 @@ export const INITIAL_PRODUCTS: Product[] = [
     unit: '300g fragrant bundled harvest',
     stock: 35,
     lowStockThreshold: 10,
-    image: '/src/assets/images/category_aromatics_1792245411534.jpg',
+    image: '/src/assets/images/category_aromatics_1792245411534.webp',
     harvestTime: 'Picked fresh today at dawn',
     organicCertified: true,
     description: 'Vibrant, intensely fragrant Kenyan coriander (dhania), sweet garden mint, and wild parsley freshly tied with natural twine. The soul of Kenyan curries, kachumbari, and soups.',
@@ -694,7 +694,7 @@ export const INITIAL_PRODUCTS: Product[] = [
     unit: '450g paired basket (3 bulbs + ginger root)',
     stock: 40,
     lowStockThreshold: 12,
-    image: '/src/assets/images/category_aromatics_1792245411534.jpg',
+    image: '/src/assets/images/category_aromatics_1792245411534.webp',
     harvestTime: 'Naturally air-cured 48h ago',
     organicCertified: true,
     description: 'Pungent purple-streaked heritage garlic with juicy, sticky cloves paired with fibrous, spicy Highland ginger root. Unrivalled aroma when pounded with mortar and pestle.',
@@ -738,7 +738,7 @@ export const INITIAL_PRODUCTS: Product[] = [
     unit: '150g punnet (~35 fresh chilies)',
     stock: 25,
     lowStockThreshold: 8,
-    image: '/src/assets/images/category_aromatics_1792245411534.jpg',
+    image: '/src/assets/images/category_aromatics_1792245411534.webp',
     harvestTime: 'Sun-warmed harvest yesterday',
     organicCertified: true,
     description: 'Vibrant scarlet bird\'s eye chilies packed with intense clean heat and fruity undertones. Essential for authentic pilau, homemade pili pili sauce, and fiery marinades.',
@@ -781,7 +781,7 @@ export const INITIAL_PRODUCTS: Product[] = [
     unit: '1 kg netting (~12-14 fruits)',
     stock: 35,
     lowStockThreshold: 12,
-    image: '/src/assets/images/product_passion_fruit_1792228088974.jpg',
+    image: '/src/assets/images/product_passion_fruit_1792228088974.webp',
     harvestTime: 'Tree-ripened, harvested 24h ago',
     organicCertified: true,
     description: 'Intensely fragrant purple passion fruits bursting with tart-sweet tropical golden pulp and crunchy edible seeds. Perfect for fresh morning juice, yoghurt bowls, or desserts.',
@@ -799,7 +799,7 @@ export const INITIAL_PRODUCTS: Product[] = [
     unit: '400g vine punnet',
     stock: 42,
     lowStockThreshold: 10,
-    image: '/src/assets/images/hero_fresh_produce_basket_1792228072880.jpg',
+    image: '/src/assets/images/hero_fresh_produce_basket_1792228072880.webp',
     harvestTime: 'Harvested on vine yesterday afternoon',
     organicCertified: true,
     description: 'Sweet, bite-sized jewel tomatoes on the vine. Bursting with sweet sun-ripened flavor, balanced acidity, and high lycopene content.',
@@ -817,7 +817,7 @@ export const INITIAL_PRODUCTS: Product[] = [
     unit: '1 kg pack (~3 large mangoes)',
     stock: 50,
     lowStockThreshold: 15,
-    image: '/src/assets/images/hero_fresh_produce_basket_1792228072880.jpg',
+    image: '/src/assets/images/hero_fresh_produce_basket_1792228072880.webp',
     harvestTime: 'Picked ripe 36h ago',
     organicCertified: true,
     description: 'Silky smooth fiberless flesh with luscious sweetness and vibrant peach aroma. The quintessential Kenyan sweet apple mango.',
@@ -835,7 +835,7 @@ export const INITIAL_PRODUCTS: Product[] = [
     unit: '500g trimmed & snapped',
     stock: 38,
     lowStockThreshold: 12,
-    image: '/src/assets/images/product_spinach_kale_1792228088029.jpg',
+    image: '/src/assets/images/product_spinach_kale_1792228088029.webp',
     harvestTime: 'Picked fresh yesterday morning',
     organicCertified: true,
     description: 'Extra-fine tender green beans and sweet crunchy sugar snaps. Snappy texture with sweet natural crunch, delicious steamed, stir-fried, or tossed with garlic butter.',
@@ -853,7 +853,7 @@ export const INITIAL_PRODUCTS: Product[] = [
     unit: '150g fresh cut bundle',
     stock: 30,
     lowStockThreshold: 8,
-    image: '/src/assets/images/category_aromatics_1792245411534.jpg',
+    image: '/src/assets/images/category_aromatics_1792245411534.webp',
     harvestTime: 'Clipped at 6:00 AM Today',
     organicCertified: true,
     description: 'Resinous piney rosemary needles and delicate wild thyme sprigs grown at high altitudes. Essential for roasting root vegetables, meats, focaccia bread, and infusing tea.',
@@ -871,7 +871,7 @@ export const INITIAL_PRODUCTS: Product[] = [
     unit: '750g whole hearth loaf',
     stock: 22,
     lowStockThreshold: 8,
-    image: '/src/assets/images/product_sourdough_loaf_1792228088760.jpg',
+    image: '/src/assets/images/product_sourdough_loaf_1792228088760.webp',
     harvestTime: 'Baked Fresh at 4:00 AM Today',
     organicCertified: true,
     description: '36-hour slow fermented country sourdough with wild natural starter, stone-milled wheat flour, water, and sea salt. Crisp crackling blistered crust with deep open crumb.',
@@ -889,7 +889,7 @@ export const INITIAL_PRODUCTS: Product[] = [
     unit: '1 Litre recyclable glass bottle',
     stock: 28,
     lowStockThreshold: 10,
-    image: '/src/assets/images/hero_fresh_produce_basket_1792228072880.jpg',
+    image: '/src/assets/images/hero_fresh_produce_basket_1792228072880.webp',
     harvestTime: 'Chilled & bottled today 6:00 AM',
     organicCertified: true,
     description: 'Golden, unhomogenized whole milk from pasture-raised Jersey & Guernsey dairy cows grazing on lush Naivasha grasslands. Thick creamline on top.',
@@ -907,7 +907,7 @@ export const INITIAL_PRODUCTS: Product[] = [
     unit: 'Tray of 15 farm eggs',
     stock: 19,
     lowStockThreshold: 10,
-    image: '/src/assets/images/hero_fresh_produce_basket_1792228072880.jpg',
+    image: '/src/assets/images/hero_fresh_produce_basket_1792228072880.webp',
     harvestTime: 'Gathered by hand daily at dawn',
     organicCertified: true,
     description: 'Deep amber-orange yolks from heritage hens that roam freely on open clover pastures eating fresh bugs, greens, and non-GMO grains.',
